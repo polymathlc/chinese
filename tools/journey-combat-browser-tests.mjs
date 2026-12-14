@@ -57,5 +57,82 @@ try{
  await page.setViewportSize({width:1280,height:900});
  await page.evaluate(()=>{document.getElementById('start-screen').style.display='none';gameState.hasStarted=true;gameState.isPaused=true;gameState.chamberCleared=false;gameState.chamberIndex=1;gameState.campaignBiome=0;gameState.playableHero='wukong';player.resetForRun();player.isTransformed=true;player.activeTransformationForm='dragon';enemies=[];monkeyClones=[];fxList=[];floatingTexts=[];projectiles=[new Projectile(player.x+195,player.y+50,-250,0,10,'#f87171',true)];for(let i=0;i<5;i++)projectiles[0].update(.03);gameLoop(1000);});
  await page.screenshot({path:path.join(screenshots,'04-atmosphere-and-form.png')});
+ // Play the public UI with a legacy save, then reload its chapter checkpoint.
+ await page.addInitScript(() => {
+   if (sessionStorage.getItem('legacy-fixture-loaded')) return;
+   sessionStorage.setItem('legacy-fixture-loaded','1');
+   localStorage.clear();
+   localStorage.setItem('havocInHeavenMetaV3', JSON.stringify({version:7,currencies:{ashes:100}}));
+ });
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.waitForFunction(()=>typeof journeyCombatReady!=='undefined' && journeyCombatReady);
+ await page.locator('#lang-en-btn').click();
+ await page.locator('#guardian-picker [data-guardian=tiger]').click();
+ await page.locator('.guardian-head [data-guardian-open]').click();
+ await page.locator('#guardian-tree [data-node=tiger-0]').click();
+ assert.equal(await page.locator('#guardian-tree [data-node=tiger-1]').isEnabled(),true);
+ assert.deepEqual(await page.evaluate(()=>[guardianState.chosen,guardianState.ranks.tiger,gameState.ashes]),['tiger',1,76]);
+ await page.locator('#guardian-tree [data-back]').click();
+ await page.locator('#training-title-btn').click();
+ await page.locator('[data-branch=dragon]').click();
+ assert.equal(await page.locator('[data-branch=dragon]').getAttribute('aria-pressed'),'true');
+ page.on('dialog', dialog => dialog.accept());
+ await page.locator('button[onclick="resetAllSkillTreePoints()"]').click();
+ assert.equal(await page.evaluate(()=>gameState.ashes),76,'free starting dragon refunds no Merit');
+ await page.keyboard.press('Escape');
+ await page.locator('#start-game-btn').click();
+ assert.equal(await page.evaluate(()=>currentChapterStartCheckpoint.chapter),1);
+ assert.ok(await page.evaluate(()=>enemies.some(e=>e.typeKey==='mist_fox') && enemies.some(e=>e.typeKey==='ember_boar')));
+ await page.waitForFunction(()=>beastArt.floor() && document.querySelector('#guardian-picker img')?.naturalWidth>0);
+
+ // Observe the coordinates actually painted by the hero renderer.
+ await page.keyboard.press('Space');
+ const dashFrames=await page.evaluate(()=>{
+   const seen=new Set();
+   const original=ctx.drawImage;
+   ctx.drawImage=function(image,...args){
+     if (image.src?.endsWith('/guardians/somersault.webp')) seen.add(args[0]+','+args[1]);
+     return original.call(this,image,...args);
+   };
+   try {
+     for(let i=0;i<6;i++){
+       player.dashDuration=player.dashMaxDuration*(1-(i+.1)/6);
+       player.draw(ctx);
+     }
+   } finally { ctx.drawImage=original; }
+   return seen.size;
+ });
+ assert.equal(dashFrames,6,'all six real somersault frames reach the canvas');
+ // Finish the wave and walk onto a real generated gate. Set the gate
+ // reward to Merit so its amount and next chapter are deterministic.
+ await page.evaluate(()=>{
+   player.isDashing=false;
+   enemies=[]; projectiles=[]; gameState.chamberSpawned=gameState.chamberTotalQuota;
+   checkChamberClear();
+   const gate=exitGates[0];gate.rewardType='ashes';gate.godKey=null;
+   player.x=gate.x;player.y=gate.y;
+   player.hp=player.maxHp-40;
+   gameLoop(150);
+ });
+ for(let i=0;i<3;i++){
+   await page.locator('#quiz-host .qz-opt').first().waitFor();
+   const correct=await page.evaluate(()=>{
+     const q=jqSession.questions[jqSession.index];
+     return q.options.findIndex(o=>o.id===q.correctId);
+   });
+   await page.locator('#quiz-host .qz-opt').nth(correct).click();
+   await page.locator('#quiz-host .qz-foot .qz-btn').click();
+ }
+ assert.equal(await page.locator('#quiz-host .qz-score').textContent(),'3 / 3');
+ await page.locator('#quiz-host .qz-foot .qz-btn').click();
+ assert.deepEqual(await page.evaluate(()=>[gameState.chamberIndex,currentChapterStartCheckpoint.chapter,gameState.ashes,gameState.isPaused]),[2,2,146,false]);
+ await page.keyboard.press('Escape');
+ await page.locator('#pause-modal .save-exit-button').click();
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.waitForFunction(()=>typeof journeyCombatReady!=='undefined' && journeyCombatReady);
+ assert.match(await page.locator('#start-game-btn').innerText(),/2/);
+ await page.locator('#start-game-btn').click();
+ assert.deepEqual(await page.evaluate(()=>[gameState.chamberIndex,guardianState.chosen,guardianState.ranks.tiger,gameState.ashes]),[2,'tiger',1,146]);
+ console.log('Legacy save, guardian purchase, free-rank refund, six sprite frames, three-question gate, reward and saved chapter passed.');
  assert.deepEqual(errors,[]);console.log('Audio gates, saved arts, mobile layout, actual world rendering and page startup passed.');
 }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}

@@ -1,7 +1,7 @@
 /* Journey combat presentation and specialisations. No account/network access. */
 (function (root) {
   'use strict';
-  const VERSION = 'v1.1.0';
+  const VERSION = 'v1.2.0';
   const ARTS = Object.freeze([
     { id:'rhythm', hero:'wukong', icon:'☀', color:'#fbbf24', en:'Stone-Sun Rhythm', zh:'石心三叠', enDesc:'Land three separate staff attacks within 4 seconds for a solar finisher. Rank 2 splashes nearby foes; rank 3 restores Qi.', zhDesc:'4 秒内三次棍击命中，第三击引爆烈阳。二重波及附近敌人，三重回复真气。' },
     { id:'recall', hero:'wukong', icon:'↩', color:'#fb923c', en:'Returning Comet', zh:'回天彗棍', enDesc:'Catch a staff that hit an enemy to empower your next melee hit for 3 seconds and restore Qi. Higher ranks strengthen the strike.', zhDesc:'收回命中过敌人的飞棒，3 秒内下一次棍击强化并回复真气。升重提高强化伤害。' },
@@ -120,7 +120,7 @@
       if(!this.alive || dt<=0) return;
       if(this.journeyHoming?.alive){const a=Math.atan2(this.journeyHoming.y-this.y,this.journeyHoming.x-this.x),speed=Math.hypot(this.vx,this.vy);this.vx=Math.cos(a)*speed;this.vy=Math.sin(a)*speed;}
       const x0=this.x,y0=this.y;
-      this.x+=this.vx*dt;this.y+=this.vy*dt;this.life-=dt;
+      const travel=Math.min(dt,Math.max(0,this.life));this.x+=this.vx*travel;this.y+=this.vy*travel;this.life-=dt;
       this.journeyTrail=(this.journeyTrail||[]);this.journeyTrail.push([x0,y0]);if(this.journeyTrail.length>6)this.journeyTrail.shift();
       const targets=this.isEnemy?[env.player()]:hostiles(); let first=null, earliest=Infinity;
       for(const target of targets){const t=impactTime(x0,y0,this.x,this.y,target.x,target.y,(target.radius||0)+this.radius);if(t!==null && t<earliest){first=target;earliest=t;}}
@@ -132,7 +132,9 @@
       if(!this.alive)return;
       ctx.save();ctx.strokeStyle=this.color;ctx.lineWidth=this.isEnemy?3:2;ctx.globalAlpha=.6;
       if(!game().reducedMotion && this.journeyTrail?.length){ctx.beginPath();this.journeyTrail.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.lineTo(this.x,this.y);ctx.stroke();}
-      ctx.restore();oldProjectileDraw.call(this,ctx);
+      ctx.restore();
+      if((this.foxfire || this.journeyHoming) && env.beastArt.projectile(ctx,this,game().reducedMotion))return;
+      oldProjectileDraw.call(this,ctx);
       ctx.save();ctx.translate(this.x,this.y);ctx.rotate(Math.atan2(this.vy,this.vx));ctx.strokeStyle=this.isEnemy?'#fff1f2':'#ffffff';ctx.lineWidth=2;
       ctx.beginPath();ctx.moveTo(7,0);ctx.lineTo(-3,-4);ctx.lineTo(-1,0);ctx.lineTo(-3,4);ctx.closePath();ctx.stroke();ctx.restore();
     };
@@ -207,7 +209,7 @@
     }
     document.addEventListener('visibilitychange',syncAudio);
     syncAudio();hud();
-    return {tick,setPaused,atmosphere,aura,melee,toggleMute,hud,show,close,reset,getState:()=>({...state}),isOpen:()=>open};
+    return {tick,setPaused,syncAudio,atmosphere,aura,melee,toggleMute,hud,show,close,reset,getState:()=>({...state}),isOpen:()=>open};
   }
   root.JourneyCombat=Object.freeze({VERSION,ARTS,sanitize,cost,purchase,impactTime,install});
 })(globalThis);
