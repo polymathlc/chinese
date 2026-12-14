@@ -11,6 +11,36 @@ from pathlib import Path
 from PIL import Image
 
 
+RUYI_STRIP_MOVES = ("arc", "thrust", "slam", "spin")
+RUYI_ATLAS_PIXEL_HASHES = {
+    "wukong_ruyi_contact_attacks": "e2c1645adfc2ac44a1dd1ff5a37169f4a54a73911cd5efdba7aa00138e14c276",
+    "wukong_ruyi_temporal_evil": "c662a05e082fdaf299548d481c058f3ff60daa01edd0ee8ac0273b8667b677d5",
+    "wukong_ruyi_temporal_good": "3b71046915d923f6bb6eba047fdc06a0f11b410ef3bf320c99b66734eecd771e",
+    "wukong_ruyi_temporal_neutral": "65ffa56c0bc6d27dd1501d4a674e5839c4ca1d586093d6cf44e045609bfc8518",
+}
+
+
+def open_art_sheet(filename):
+    directory = Path("assets_webp")
+    name = Path(filename).stem
+    if name not in RUYI_ATLAS_PIXEL_HASHES:
+        with Image.open(directory / filename) as image:
+            return image.convert("RGBA")
+    width, height = (3072, 384) if name == "wukong_ruyi_contact_attacks" else (1536, 1536)
+    sheet = Image.new("RGBA", (width, height * len(RUYI_STRIP_MOVES)))
+    for row, move in enumerate(RUYI_STRIP_MOVES):
+        with Image.open(directory / f"{name}_{move}.webp") as image:
+            assert image.size == (width, height), f"Wrong dimensions for {name} {move}"
+            sheet.paste(image, (0, row * height))
+    return sheet
+
+
+def test_ruyi_strip_pixels():
+    for name, expected in RUYI_ATLAS_PIXEL_HASHES.items():
+        sheet = open_art_sheet(f"{name}.webp")
+        assert hashlib.sha256(sheet.tobytes()).hexdigest() == expected, f"Sprite pixels changed in {name}"
+
+
 def connected_alpha_areas(image, threshold=20):
     """Return 8-connected visible component sizes for a single atlas cell."""
     alpha = image.convert("RGBA").getchannel("A")
@@ -59,12 +89,12 @@ def max_wide_alpha_row_streak(image, alpha_threshold=31, width_fraction=0.72):
 
 def test_game_features():
     assert os.path.exists("index.html"), "index.html must exist!"
-    size = os.path.getsize("index.html")
-    assert size > 2500000, f"index.html should contain embedded assets (size: {size})"
-    print(f"File size: {size} bytes")
-
     with open("index.html", "r", encoding="utf-8") as f:
         html = f.read()
+    asset_region = re.search(r"const ASSETS = (\{[\s\S]*?\});", html)
+    assert asset_region, "Game artwork manifest must exist"
+    assets = json.loads(asset_region.group(1))
+    assert assets and all(url.startswith("data:image/") or Path(url).is_file() for url in assets.values()), "Every game image must resolve"
     source = Path("generate_complete_game.py").read_text(encoding="utf-8")
 
     # 1. Check HTML Structure & Tags
@@ -461,9 +491,7 @@ def test_game_features():
         "fengshen_enemies.webp": (1400, 800),
     }
     for filename, expected_size in expected_sheets.items():
-        path = Path("assets_webp") / filename
-        assert path.exists(), f"Missing generated/cleaned art asset: {filename}"
-        image = Image.open(path).convert("RGBA")
+        image = open_art_sheet(filename)
         assert image.size == expected_size, f"{filename} grid changed: {image.size} != {expected_size}"
         pixels = list(image.getdata())
         visible = [(r, g, b) for r, g, b, a in pixels if a > 20]
@@ -524,7 +552,7 @@ def test_game_features():
         "wukong_evil_3.webp": (3, 6, 240, 240, 56),
     }
     for filename, (rows, cols, cell_w, cell_h, gutter) in safe_animation_sheets.items():
-        sheet = Image.open(Path("assets_webp") / filename).convert("RGBA")
+        sheet = open_art_sheet(filename)
         assert sheet.size == (cols * cell_w, rows * cell_h), f"{filename} no longer matches its renderer grid"
         for row in range(rows):
             for col in range(cols):
@@ -565,11 +593,7 @@ def test_game_features():
     measured_anchors = grip_manifest["anchors"]
     assert sum(len(frames) for move in measured_anchors.values() for frames in move) == 256, "Every generated body frame needs its own measured two-hand grip"
     assert all(0 <= coordinate < 192 for move in measured_anchors.values() for direction in move for anchor in direction for coordinate in anchor), "Measured grip anchors must remain inside their 192px source cells"
-    for karma_path in ("neutral", "good", "evil"):
-        temporal_atlas = Image.open(Path("assets_webp") / f"wukong_ruyi_temporal_{karma_path}.webp").convert("RGBA")
-        assert temporal_atlas.size == (1536, 6144), f"{karma_path} temporal Wukong atlas must remain 4 moves x 8 directions x 8 frames"
-    assert (Path("assets_webp") / "wukong_ruyi_temporal_neutral.webp").read_bytes() != (Path("assets_webp") / "wukong_ruyi_temporal_good.webp").read_bytes(), "Good Wukong temporal attacks need a distinct bitmap palette"
-    assert (Path("assets_webp") / "wukong_ruyi_temporal_neutral.webp").read_bytes() != (Path("assets_webp") / "wukong_ruyi_temporal_evil.webp").read_bytes(), "Evil Wukong temporal attacks need a distinct bitmap palette"
+    test_ruyi_strip_pixels()
     qa_sheet = Image.open(Path("assets_webp") / "ruyi_contact_all_frames_qa.jpg")
     assert qa_sheet.size == (1536, 1536), "All 64 Ruyi body/path frames need an explicit checker/dark composite QA sheet"
     temporal_qa = Image.open(Path("assets_webp") / "wukong_ruyi_temporal_contact_qa.jpg")
@@ -578,7 +602,7 @@ def test_game_features():
         combined_qa = Image.open(Path("assets_webp") / f"wukong_ruyi_combined_anchor_qa_{move}.jpg")
         assert combined_qa.size == (3072, 3072), f"{move} needs an all-64-frame body+weapon+grip-marker QA sheet"
     for contact_atlas in ("wukong_ruyi_contact_attacks.webp", "ruyi_contact_weapon_paths.webp"):
-        contact_sheet = Image.open(Path("assets_webp") / contact_atlas).convert("RGBA")
+        contact_sheet = open_art_sheet(contact_atlas)
         for row in range(4):
             for col in range(8):
                 contact_cell = contact_sheet.crop((col * 384, row * 384, (col + 1) * 384, (row + 1) * 384))
@@ -687,7 +711,7 @@ def test_game_features():
     assert "Math.min(160, this.radius * 0.62)" in html, "Oversized nova visuals must be capped independently of gameplay radius!"
 
     # Normal-combat redesign, denser encounters, and explicit boss tuning.
-    assert "loadedImages['wukong_ruyi_contact_attacks']" in html and "loadedImages['ruyi_contact_weapon_paths']" in html, "Left-click attacks must use generated body-contact and exact staff-path atlases!"
+    assert "loadedImages[`wukong_ruyi_contact_attacks_${profile.id}`]" in html and "loadedImages['ruyi_contact_weapon_paths']" in html, "Left-click attacks must use generated body-contact and exact staff-path atlases!"
     assert "loadedImages['evil_ruyi_combo_fx']" in html and "usesAuthoredEvilStrike" in html, "Evil Wukong strikes must use generated frame art instead of procedural slash shapes!"
     assert "if (palette.path === 'evil') return" in html, "The repaired Evil avatar must not be covered by the old procedural purple rings!"
     assert "actionRow = this.currentCombo === 1 ? 4 : 3" in html, "Normal attacks must retain the canonical ornate Wukong body sheet!"
