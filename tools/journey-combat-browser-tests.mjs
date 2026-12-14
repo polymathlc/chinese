@@ -16,6 +16,50 @@ await page.addInitScript(()=>{window.requestAnimationFrame=()=>1;});
 try{
  await page.goto(origin+'/journey/index.html',{waitUntil:'domcontentloaded',timeout:120000});
  await page.waitForFunction(()=>typeof journeyCombatReady!=='undefined'&&journeyCombatReady,null,{timeout:60000});
+ const paintedFrames = await page.evaluate(async () => {
+   const strips = Object.entries(loadedImages).filter(([name]) =>
+     name.startsWith('wukong_ruyi_temporal_') || name.startsWith('wukong_ruyi_contact_attacks_'));
+   await Promise.all(strips.map(([,image]) => image.decode()));
+   const drawing = document.createElement('canvas').getContext('2d');
+   const originalAngle = player.attackAngle;
+   const originalScore = alignmentScore;
+   let lastDraw;
+   let checked = 0;
+   drawing.drawImage = (...args) => { lastDraw = args; };
+   function verify(imageName, frame, row, cell) {
+     const expected = [loadedImages[imageName], frame * cell, row * cell, cell, cell];
+     if (!lastDraw || !expected.every((value, i) => lastDraw[i] === value)) {
+       throw Error(`Incorrect source for ${imageName}, row ${row}, frame ${frame}`);
+     }
+     lastDraw = undefined;
+     checked++;
+   }
+   try {
+     for (const profile of Object.values(RUYI_CONTACT_PROFILES)) {
+       for (let frame = 0; frame < 8; frame++) {
+         const progress = (frame + .5) / 8;
+         player.attackAngle = 0;
+         player.drawRuyiContactBody(drawing, profile, progress);
+         verify(`wukong_ruyi_contact_attacks_${profile.id}`, frame, 0, 384);
+         for (const [score, path] of [[0,'neutral'],[60,'good'],[-60,'evil']]) {
+           alignmentScore = score;
+           for (let direction = 0; direction < 8; direction++) {
+             player.attackAngle = -direction * Math.PI / 4;
+             const grip = player.drawRuyiDirectionalBodyOnly(drawing, progress, profile);
+             verify(`wukong_ruyi_temporal_${path}_${profile.id}`, frame, direction, 192);
+             const anchor = getRuyiTemporalHandAnchor(player.attackAngle, profile, progress);
+             if (grip.x !== anchor.x || grip.y !== anchor.y) throw Error('Ruyi grip moved');
+           }
+         }
+       }
+     }
+   } finally {
+     player.attackAngle = originalAngle;
+     alignmentScore = originalScore;
+   }
+   return checked;
+ });
+ assert.equal(paintedFrames, 800, 'every Ruyi animation cell uses its original frame and grip');
  await page.evaluate(language=>{gameState.language=language;gameState.ashes=120;applyGameLanguage();journeyCombat.hud();},process.env.JOURNEY_TEST_LANGUAGE||(path.basename(root)==='chinese'?'zh':'en'));
  await page.locator('[data-journey-arts]').first().click();
  await page.locator('[data-invest="recall"]').click();

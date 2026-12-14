@@ -1,6 +1,6 @@
 # 《西游记：孙悟空正传》 (Journey to the West: Wukong's Chronicle)
 
-一款基于 HTML5 Canvas + Web Audio API 打造的《西游记》神魔动作肉鸽（Roguelite）单文件网页游戏。完整 100 章连续推进，从花果山、大闹天宫一路写到灵山成佛；包含中英双语、显式开局教学、五种真身、觉醒、持久化神通树、桌面与触屏操作、暂停和低动态效果适配。
+一款基于 HTML5 Canvas + Web Audio API 打造的《西游记》神魔动作肉鸽（Roguelite）网页游戏。完整 100 章连续推进，从花果山、大闹天宫一路写到灵山成佛；包含中英双语、显式开局教学、五种真身、觉醒、持久化神通树、桌面与触屏操作、暂停和低动态效果适配。
 
 ---
 
@@ -77,7 +77,7 @@ Windows 用户请直接双击 `PLAY_GAME.bat`，等待浏览器打开后点击�
 
 ## 🛠️ 项目文件结构 (Files)
 
-- `index.html`：**完全自包含的单文件游戏**（内嵌所有 108 式神通、音频合成器与 Base64 精美美术）
+- `index.html` 包含主游戏逻辑、108 式神通和音效合成器。部署时请保留同目录的 `combat-*.js`、`combat-*.css`、`assets_webp/` 和 `guardians/`。
 - `generate_complete_game.py`：构建与编译游戏主文件的 Python 脚本
 - `package_all_clean_sheets.py`：清理、校验并重新打包精灵图与生成式美术
 - `assets_webp/`：包含所有高清 WebP 游戏原画与精灵图切片
@@ -161,9 +161,23 @@ short distinctive motifs. Paused, muted, zero-volume and hidden tabs stay silent
 No new paid assets, APIs or AI calls are used. The language-specific question
 bank, shadow-root quiz, question gates and leaderboard rules are unchanged.
 
-The game now loads local `combat-arts.js` and `combat-arts.css` next to the HTML;
-keep these files with it when hosting. Embedded original artwork stays intact.
+Host the whole `journey/` directory so the game can load the combat modules and artwork.
 Save format 7 retains the existing browser key and migrates older saves.
 
 Checks: `node --test tools/journey-combat-tests.mjs`, the existing Journey quiz
 and board tests, and `node tools/journey-combat-browser-tests.mjs` (Playwright).
+
+
+## Guardian combat v1.2.0
+
+Choose a Dragon, Tiger or Phoenix on the title screen or in the pause menu. Collect three dropped seals, land three separate melee attacks on a boss, or dodge just as an attack connects. Your next melee hit activates your guardian.
+
+| Guardian | Charged strike |
+| --- | --- |
+| Dragon | Lightning jumps between nearby enemies. |
+| Tiger | Deal double damage and recover a dodge charge. |
+| Phoenix | Gain a shield and recover Qi. |
+
+Each guardian has three permanent upgrades, costing 24, 48 and 80 Merit in order. The transformation tree also lets you zoom, centre a node and jump to its prerequisites.
+
+Watch the Mist Fox’s three dotted firing lines and the Ember Boar’s charge lane. Both commit to the direction they advertise. On a touchscreen, hold Attack and release the movement stick to aim at the nearest foe.

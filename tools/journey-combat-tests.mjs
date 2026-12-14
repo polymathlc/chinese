@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {createHash} from 'node:crypto';
 import vm from 'node:vm';
 const source=fs.readFileSync(new URL('../journey/combat-arts.js',import.meta.url),'utf8');
 const context=vm.createContext({});vm.runInContext(source,context);const rules=context.JourneyCombat;
@@ -29,8 +30,20 @@ test('swept collision catches fast projectiles and returns the first contact',()
  assert.equal(rules.impactTime(0,0,200,0,100,10,10),.5);
  assert.ok(rules.impactTime(0,0,200,0,30,0,10)<rules.impactTime(0,0,200,0,100,0,10));
 });
-test('every main production script still parses with the original embedded assets',()=>{
+test('every main production script still parses with the original game assets',()=>{
  const html=fs.readFileSync(new URL('../journey/index.html',import.meta.url),'utf8');
+ const assets=JSON.parse(html.match(/const ASSETS = (\{[\s\S]*?\});/)[1]);
+ const fingerprint=createHash('sha256');
+ for(const name of Object.keys(assets).sort()){
+   const file=assets[name];
+   assert.match(file,/^assets_webp\/[\w.-]+\.webp$/);
+   const bytes=fs.readFileSync(new URL('../journey/'+file,import.meta.url));
+   assert.equal(bytes.toString('ascii',0,4),'RIFF',name);
+   assert.equal(bytes.toString('ascii',8,12),'WEBP',name);
+   fingerprint.update(name+':'+createHash('sha256').update(bytes).digest('hex')+'\n');
+ }
+ // Fingerprint of the shipped WebPs, including the lossless per-move Ruyi strips.
+ assert.equal(fingerprint.digest('hex'),'d6f5162361ac53c69e4d780d84e9f19765526d76e3625d02522319b2387c43dc');
  const main=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(m=>m[1]).find(s=>s.includes('class Player'));
  assert.ok(main);new vm.Script(main);
  assert.ok(main.includes('journeyCombat.melee(this, enemy, finalDmg, pending)'));
