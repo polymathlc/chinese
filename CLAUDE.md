@@ -2,6 +2,11 @@
 
 Guidance for Claude when working in this repo.
 
+## The premium look: `premium-ui.css` (22 Dec 2026)
+
+- Zhi Kai: "improve UI, make everything sleek and minimalist but premium". White menu and cards, 1px lines, one accent (#AC352E red), one filled button per card, all under `body.pui`. It mirrors `arcade-ui.css` in polymathlc/cer and polymathlc/math: carry a change across. Bump `premium-ui.css?v=` on every change.
+- The page before sign-in is one heading and two buttons. The old demo and feature sections are still in the markup with `hidden`.
+
 ## The app
 
 `index.html` + `app.js` — the **"Chinese Learning Portal"** (the product name in
