@@ -1,0 +1,1413 @@
+/* ============================================================================
+   Journey to the West — Nano UI Aesthetic Layer
+   Matches the painterly East Asian midnight-teal, brushed antique gold,
+   vermilion cinnabar seal, and emerald jade palette of guardians/sunset.webp.
+   Loads AFTER combat-arts.css and combat-guardians.css.
+   Preserves all DOM IDs, test selectors, EN/ZH fonts, and responsive geometry.
+   ============================================================================ */
+
+:root {
+  --nano-ink: #03131d;
+  --nano-lacquer: rgba(4, 21, 32, 0.86);
+  --nano-lacquer-deep: rgba(2, 13, 21, 0.94);
+  --nano-lacquer-hi: rgba(15, 45, 58, 0.82);
+  --nano-gold: #efc472;
+  --nano-gold-bright: #ffe8a6;
+  --nano-gold-mid: #cf9942;
+  --nano-gold-dark: #7a5218;
+  --nano-gold-line: rgba(239, 196, 114, 0.48);
+  --nano-gold-soft: rgba(239, 196, 114, 0.18);
+  --nano-vermilion: #b93622;
+  --nano-vermilion-bright: #ea573b;
+  --nano-vermilion-glow: rgba(226, 77, 46, 0.45);
+  --nano-jade: #57bc9c;
+  --nano-jade-deep: #1e5948;
+  --nano-jade-soft: rgba(87, 188, 156, 0.22);
+  --nano-qi-sapphire: #4f7de8;
+  --nano-qi-violet: #9e63ec;
+  --nano-text: #f3ece0;
+  --nano-text-dim: #cddbe0;
+  --nano-shadow: 0 12px 34px rgba(0, 0, 0, 0.62);
+}
+
+/* ----------------------------------------------------------------------------
+   Shared Animations (disabled automatically under prefers-reduced-motion)
+   ---------------------------------------------------------------------------- */
+@keyframes nanoGoldSheen {
+  0% { transform: translateX(-140%) skewX(-20deg); opacity: 0; }
+  12% { opacity: 0.72; }
+  38% { opacity: 0.72; }
+  52% { transform: translateX(260%) skewX(-20deg); opacity: 0; }
+  100% { transform: translateX(260%) skewX(-20deg); opacity: 0; }
+}
+
+@keyframes nanoBossShimmer {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+
+@keyframes nanoGlowPulse {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(255, 224, 130, 0.72), 0 0 14px rgba(245, 186, 66, 0.48), inset 0 0 10px rgba(255, 212, 102, 0.22); }
+  50% { box-shadow: 0 0 0 1px rgba(255, 244, 196, 0.96), 0 0 24px rgba(255, 199, 77, 0.85), inset 0 0 16px rgba(255, 228, 138, 0.34); }
+}
+
+@keyframes nanoGuardianPulse {
+  0%, 100% {
+    border-color: var(--accent, var(--nano-gold));
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6), 0 0 16px color-mix(in srgb, var(--accent, #efc472) 48%, transparent);
+  }
+  50% {
+    border-color: #fff2bd;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6), 0 0 26px color-mix(in srgb, var(--accent, #efc472) 78%, transparent);
+  }
+}
+
+@keyframes nanoLowHpVignette {
+  0%, 100% { opacity: 0.42; }
+  50% { opacity: 0.84; }
+}
+
+@keyframes nanoCritVignette {
+  0%, 100% { opacity: 0.68; }
+  50% { opacity: 1; }
+}
+
+@keyframes nanoActiveHalo {
+  0%, 100% { opacity: 0.65; }
+  50% { opacity: 1; }
+}
+
+@keyframes nanoFadeUp {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ----------------------------------------------------------------------------
+   Low-HP Crimson-Vermilion Vignette (injected by nano-ui.js, pointer-events: none)
+   ---------------------------------------------------------------------------- */
+#nano-vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    radial-gradient(ellipse at center, transparent 54%, rgba(138, 22, 16, 0.28) 82%, rgba(92, 10, 8, 0.72) 100%);
+  transition: opacity 0.35s ease;
+}
+
+#nano-vignette.is-low-hp {
+  animation: nanoLowHpVignette 2.2s ease-in-out infinite;
+}
+
+#nano-vignette.is-critical-hp {
+  background:
+    radial-gradient(ellipse at center, transparent 46%, rgba(176, 30, 18, 0.42) 78%, rgba(112, 12, 8, 0.86) 100%);
+  animation: nanoCritVignette 1.05s ease-in-out infinite;
+}
+
+/* ----------------------------------------------------------------------------
+   Reusable Corner Flourishes & Lotus Dividers
+   All positioned strictly inside bounds so scrollWidth never overflows.
+   ---------------------------------------------------------------------------- */
+.nano-ornament-host {
+  position: relative;
+}
+
+.nano-corner {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  background: url('nano_assets/ui_corner.webp') no-repeat center / contain;
+  pointer-events: none;
+  opacity: 0.82;
+  z-index: 1;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.65));
+}
+
+.nano-corner.tl { top: 4px; left: 4px; }
+.nano-corner.tr { top: 4px; right: 4px; transform: scaleX(-1); }
+.nano-corner.bl { bottom: 4px; left: 4px; transform: scaleY(-1); }
+.nano-corner.br { bottom: 4px; right: 4px; transform: scale(-1, -1); }
+
+.nano-corner.compact {
+  width: 18px;
+  height: 18px;
+  opacity: 0.72;
+}
+
+.nano-divider {
+  display: block;
+  width: min(210px, 78%);
+  height: 32px;
+  margin: 4px auto 8px;
+  background: url('nano_assets/ui_divider.webp') no-repeat center / contain;
+  pointer-events: none;
+  opacity: 0.92;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.55));
+}
+
+.nano-divider.left {
+  margin-left: 0;
+  margin-right: auto;
+  width: min(176px, 68%);
+  height: 26px;
+}
+
+/* ----------------------------------------------------------------------------
+   Focus Visibility (High Contrast Antique Gold)
+   ---------------------------------------------------------------------------- */
+:is(#start-screen, #ui-layer, #guardian-tree, #journey-combat-modal, #pause-modal, .modal-overlay) :is(button, summary, input, select):focus-visible {
+  outline: 2px solid var(--nano-gold-bright);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(3, 19, 29, 0.8), 0 0 14px rgba(255, 224, 130, 0.6);
+}
+
+/* ----------------------------------------------------------------------------
+   Title Screen (#start-screen) — Harmonized with guardians/sunset.webp
+   ---------------------------------------------------------------------------- */
+#start-screen::before {
+  background:
+    linear-gradient(90deg, rgba(2, 16, 25, 0.94) 0%, rgba(3, 21, 32, 0.82) 32%, rgba(4, 24, 38, 0.36) 52%, transparent 74%),
+    linear-gradient(0deg, rgba(2, 13, 22, 0.62) 0%, transparent 44%),
+    linear-gradient(180deg, rgba(2, 13, 22, 0.34) 0%, transparent 22%);
+}
+
+#start-screen .start-kicker {
+  color: #f4cc81;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.75);
+}
+
+#start-screen .start-kicker::after {
+  height: 1px;
+  background: linear-gradient(90deg, rgba(239, 196, 114, 0.85), rgba(87, 188, 156, 0.35) 55%, transparent);
+}
+
+#start-screen .start-title {
+  color: #ffe8ad;
+  text-shadow:
+    0 3px 0 #7b3e15,
+    0 6px 22px rgba(0, 0, 0, 0.72),
+    0 0 28px rgba(242, 179, 68, 0.25);
+}
+
+#start-title span {
+  position: relative;
+  background:
+    url('nano_assets/ui_seal.webp') no-repeat center / 100% 100%,
+    linear-gradient(155deg, #a82c1a 0%, #6e160d 100%);
+  border: 0;
+  outline: 0;
+  color: #fff2ce;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.52);
+  padding: 9px 10px;
+  width: 2.9em;
+}
+
+#start-screen .start-subtitle {
+  color: #e6eff0;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.72);
+}
+
+#start-screen .language-choice {
+  background: linear-gradient(180deg, rgba(6, 26, 39, 0.9), rgba(3, 15, 24, 0.94));
+  border: 1px solid var(--nano-gold-line);
+  border-radius: 8px;
+  box-shadow: inset 0 1px 0 rgba(255, 232, 166, 0.14), 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+
+#start-screen .language-choice button {
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+#start-screen .language-choice button.active {
+  color: var(--nano-gold-bright);
+  background: linear-gradient(180deg, #2d4c59 0%, #162e3a 100%);
+  box-shadow: inset 0 0 0 1px rgba(239, 196, 114, 0.42);
+}
+
+#start-screen #title-audio-btn {
+  background: linear-gradient(180deg, rgba(7, 29, 43, 0.82), rgba(3, 16, 25, 0.9));
+  border: 1px solid rgba(239, 196, 114, 0.36);
+  border-radius: 7px;
+  padding: 4px 11px;
+  color: #e4eff1;
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+
+#start-screen #title-audio-btn:hover {
+  border-color: var(--nano-gold);
+  background: rgba(16, 48, 63, 0.92);
+}
+
+#start-screen .hero-option {
+  background: linear-gradient(165deg, rgba(7, 29, 43, 0.86) 0%, rgba(3, 15, 24, 0.92) 100%);
+  border: 1px solid rgba(190, 212, 218, 0.28);
+  border-radius: 9px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 5px 16px rgba(0, 0, 0, 0.38);
+  backdrop-filter: blur(6px);
+  transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+}
+
+#start-screen .hero-option:enabled:hover {
+  transform: translateY(-1px);
+  border-color: var(--nano-gold-line);
+}
+
+#start-screen .hero-option.active {
+  border-color: rgba(239, 196, 114, 0.82);
+  color: var(--nano-gold-bright);
+  background: linear-gradient(165deg, rgba(39, 57, 60, 0.92) 0%, rgba(9, 28, 37, 0.94) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 232, 166, 0.25),
+    inset 0 -2px 0 rgba(239, 196, 114, 0.65),
+    0 6px 18px rgba(0, 0, 0, 0.48);
+}
+
+.guardian-head {
+  position: relative;
+  color: #f6e7c9;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.65);
+}
+
+.guardian-head::before {
+  background: linear-gradient(90deg, rgba(239, 196, 114, 0.72), rgba(87, 188, 156, 0.35), transparent);
+}
+
+.guardian-head button {
+  color: #ffde96;
+  padding: 2px 6px;
+  border-radius: 5px;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+.guardian-head button:hover {
+  background: rgba(239, 196, 114, 0.12);
+}
+
+[data-guardian] {
+  position: relative;
+  background: linear-gradient(168deg, rgba(6, 28, 41, 0.92) 0%, rgba(3, 15, 24, 0.96) 100%);
+  border: 1px solid rgba(154, 182, 190, 0.42);
+  border-radius: 10px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 6px 16px rgba(0, 0, 0, 0.45);
+  transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+}
+
+[data-guardian]:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent, var(--nano-gold));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 8px 20px rgba(0, 0, 0, 0.55), 0 0 12px color-mix(in srgb, var(--accent, #efc472) 28%, transparent);
+}
+
+[data-guardian]:active {
+  transform: translateY(0) scale(0.98);
+}
+
+[data-guardian][aria-pressed="true"] {
+  border-color: var(--accent, var(--nano-gold));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent, #efc472) 24%, #051c29), rgba(3, 17, 26, 0.96));
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--accent, #efc472) 38%, transparent),
+    inset 0 -2px 0 var(--accent, var(--nano-gold)),
+    0 6px 18px color-mix(in srgb, var(--accent, #efc472) 22%, rgba(0, 0, 0, 0.6));
+}
+
+.journey-guide details[open] {
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: rgba(4, 21, 32, 0.88);
+  border: 1px solid rgba(239, 196, 114, 0.28);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(8px);
+}
+
+#start-screen .start-actions button {
+  position: relative;
+  overflow: hidden;
+  border-radius: 9px;
+  background: linear-gradient(175deg, rgba(10, 34, 49, 0.94) 0%, rgba(4, 18, 28, 0.97) 100%);
+  border: 1px solid rgba(224, 186, 114, 0.56);
+  color: #f8e8c8;
+  box-shadow: inset 0 1px 0 rgba(255, 232, 166, 0.14), 0 5px 16px rgba(0, 0, 0, 0.42);
+  transition: transform 0.14s ease, filter 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+#start-screen .start-actions button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: var(--nano-gold-bright);
+  filter: brightness(1.1);
+}
+
+#start-screen .start-actions button:active:not(:disabled) {
+  transform: translateY(1px) scale(0.99);
+}
+
+#start-screen .start-actions .start-primary {
+  color: #3f2005;
+  border: 1px solid #fff0b6;
+  background: linear-gradient(180deg, #ffe79e 0%, #f2bd59 46%, #d9912c 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 252, 232, 0.85),
+    inset 0 -2px 0 rgba(128, 66, 12, 0.65),
+    inset 0 0 0 2px rgba(212, 141, 46, 0.55),
+    0 8px 26px rgba(0, 0, 0, 0.5),
+    0 0 22px rgba(242, 184, 72, 0.28);
+  text-shadow: 0 1px 0 rgba(255, 245, 210, 0.55);
+}
+
+#start-screen .start-actions .start-primary::before {
+  content: '';
+  position: absolute;
+  top: -20%;
+  left: 0;
+  width: 34%;
+  height: 140%;
+  background: linear-gradient(90deg, transparent, rgba(255, 252, 232, 0.62), transparent);
+  pointer-events: none;
+  animation: nanoGoldSheen 4.4s ease-in-out infinite;
+}
+
+#start-screen .start-actions .start-primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 252, 232, 0.92),
+    inset 0 -2px 0 rgba(128, 66, 12, 0.7),
+    0 10px 30px rgba(0, 0, 0, 0.55),
+    0 0 30px rgba(255, 204, 88, 0.44);
+}
+
+#start-screen .start-status {
+  color: #e6d8be;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+}
+
+/* ----------------------------------------------------------------------------
+   In-Game HUD (#ui-layer) — Translucent Dark Lacquer + Brushed Gold Leaf
+   ---------------------------------------------------------------------------- */
+#ui-layer {
+  background:
+    linear-gradient(180deg, rgba(2, 16, 25, 0.78) 0%, rgba(2, 16, 25, 0.34) 115px, transparent min(26vh, 190px)),
+    linear-gradient(0deg, rgba(2, 13, 21, 0.62) 0%, transparent 118px);
+}
+
+#ui-layer .player-bars {
+  position: relative;
+  width: min(29vw, 370px);
+  padding: 8px 10px 7px;
+  border-radius: 12px;
+  background: linear-gradient(160deg, rgba(4, 22, 34, 0.84) 0%, rgba(2, 14, 22, 0.72) 100%);
+  border: 1px solid rgba(239, 196, 114, 0.32);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 232, 166, 0.14),
+    0 8px 24px rgba(0, 0, 0, 0.52);
+  backdrop-filter: blur(8px);
+  filter: none;
+}
+
+#ui-layer .hero-name {
+  font-size: 14px;
+  letter-spacing: 0.25px;
+  color: #ffeaaf;
+  text-shadow: 0 1px 0 #693612, 0 2px 10px rgba(0, 0, 0, 0.82);
+}
+
+#ui-layer .hero-title {
+  color: #f6cd98;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+}
+
+#ui-layer .bar-wrapper {
+  position: relative;
+  background: linear-gradient(180deg, #06131c 0%, #0a1b26 100%);
+  border: 1px solid rgba(214, 168, 86, 0.62);
+  border-radius: 7px;
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.86),
+    0 1px 0 rgba(255, 232, 166, 0.1);
+  overflow: hidden;
+}
+
+/* Medallion crest badges injected inside HP/Qi/Awaken bar wrappers by nano-ui.js */
+#ui-layer .bar-wrapper.has-nano-emblem {
+  overflow: visible;
+}
+
+#ui-layer .bar-wrapper.has-nano-emblem .bar-fill {
+  border-radius: 6px;
+}
+
+#ui-layer .bar-wrapper.has-nano-emblem .bar-text {
+  padding-left: 30px;
+}
+
+.nano-bar-emblem {
+  position: absolute;
+  left: -5px;
+  top: 50%;
+  width: 31px;
+  height: 31px;
+  transform: translateY(-50%);
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  pointer-events: none;
+  z-index: 4;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.8));
+}
+
+.nano-bar-emblem.hp {
+  background-image: url('nano_assets/ui_emblem_hp.webp');
+}
+
+.nano-bar-emblem.qi {
+  background-image: url('nano_assets/ui_emblem_qi.webp');
+}
+
+.nano-bar-emblem.awaken {
+  width: 24px;
+  height: 24px;
+  left: -4px;
+  border-radius: 50%;
+  background-image: url('nano_assets/ui_action_icons.webp');
+  background-size: 300% 200%;
+  background-position: 100% 100%;
+}
+
+#ui-layer .bar-fill {
+  position: relative;
+}
+
+#ui-layer .bar-fill::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 52% 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.28), transparent);
+  pointer-events: none;
+}
+
+#ui-layer .bar-fill.health {
+  background: linear-gradient(90deg, #8b1c17 0%, #c83222 52%, #ef593e 100%);
+  box-shadow: 0 0 12px rgba(217, 63, 40, 0.65);
+}
+
+#ui-layer .bar-fill.qi {
+  background: linear-gradient(90deg, #274896 0%, #5858c8 50%, #9b6cf0 100%);
+  box-shadow: 0 0 12px rgba(108, 114, 232, 0.6);
+}
+
+#ui-layer .bar-fill.awakening {
+  background: linear-gradient(90deg, #9a530d 0%, #e59e2d 55%, #fff0a3 100%);
+  box-shadow: 0 0 12px rgba(245, 179, 54, 0.72);
+}
+
+#ui-layer .bar-wrapper.is-awaken-ready {
+  border-color: #fff0a6;
+  animation: nanoGlowPulse 1.35s ease-in-out infinite;
+}
+
+#ui-layer .bar-wrapper.is-awaken-ready .nano-bar-emblem.awaken {
+  filter: drop-shadow(0 0 8px rgba(255, 212, 82, 0.95));
+}
+
+#ui-layer .bar-text {
+  z-index: 2;
+  color: #fffaf0;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95), 0 0 5px rgba(0, 0, 0, 0.8);
+}
+
+#ui-layer #alignment-meter {
+  padding: 2px 3px 0;
+  border-radius: 6px;
+  transition: background 0.16s ease;
+}
+
+#ui-layer #alignment-meter:hover {
+  background: rgba(239, 196, 114, 0.08);
+}
+
+#ui-layer #journey-art-status {
+  background: linear-gradient(90deg, rgba(5, 26, 38, 0.92), rgba(5, 26, 38, 0.74));
+  border: 1px solid rgba(239, 196, 114, 0.25);
+  border-left-width: 3px;
+  border-radius: 6px;
+  color: #f4ebd8;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4);
+}
+
+/* Top Center Chapter Banner */
+#ui-layer .top-center-hud {
+  padding: 6px 18px 7px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(3, 18, 28, 0.84) 0%, rgba(2, 13, 21, 0.72) 100%);
+  border: 1px solid rgba(239, 196, 114, 0.28);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.36);
+  backdrop-filter: blur(7px);
+}
+
+#ui-layer .chamber-title {
+  color: #ffe9b0;
+  text-shadow: 0 2px 0 rgba(48, 22, 6, 0.85), 0 0 14px rgba(239, 196, 114, 0.45);
+}
+
+#ui-layer .chamber-subtitle {
+  color: #dce9eb;
+  text-shadow: 0 1px 5px rgba(0, 0, 0, 0.92);
+}
+
+#ui-layer .banner-clear-alert {
+  background: linear-gradient(90deg, rgba(22, 62, 54, 0.92), rgba(14, 44, 42, 0.92));
+  border: 1px solid rgba(239, 196, 114, 0.78);
+  color: #fff2be;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55), 0 0 16px rgba(87, 188, 156, 0.28);
+}
+
+/* Top Right Currency Badge */
+#ui-layer .currency-panel {
+  position: relative;
+  background: linear-gradient(160deg, rgba(5, 25, 38, 0.9) 0%, rgba(2, 14, 23, 0.94) 100%);
+  border: 1px solid rgba(239, 196, 114, 0.52);
+  border-radius: 10px;
+  padding: 7px 14px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 232, 166, 0.16),
+    inset 0 0 0 1px rgba(239, 196, 114, 0.12),
+    0 8px 22px rgba(0, 0, 0, 0.56);
+  backdrop-filter: blur(8px);
+}
+
+#ui-layer .currency-item {
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+}
+
+#ui-layer .currency-item.gold { color: #ffdc73; }
+#ui-layer .currency-item.ashes { color: #d5b4ff; }
+#ui-layer .currency-item.peaches { color: #ff9a9e; }
+#ui-layer .currency-item.lives { color: #74e3b5; }
+
+/* Boss Health Bar */
+#ui-layer .boss-bar-container {
+  filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.75));
+}
+
+#ui-layer .boss-name {
+  color: #ffe5a3;
+  letter-spacing: 0.08em;
+  text-shadow: 0 2px 0 rgba(92, 24, 10, 0.9), 0 0 16px rgba(234, 87, 59, 0.55);
+}
+
+#ui-layer .boss-bar-wrapper {
+  background: linear-gradient(180deg, #10080d 0%, #1c0c12 100%);
+  border: 2px solid #e3ab52;
+  border-radius: 8px;
+  box-shadow:
+    inset 0 2px 8px rgba(0, 0, 0, 0.92),
+    0 0 0 1px rgba(105, 24, 12, 0.9),
+    0 0 20px rgba(217, 74, 46, 0.3);
+}
+
+#ui-layer .boss-bar-fill {
+  background: linear-gradient(90deg, #8e1712 0%, #cf3822 28%, #f2a137 50%, #cf3822 74%, #8e1712 100%);
+  background-size: 200% 100%;
+  animation: nanoBossShimmer 3.2s linear infinite;
+  box-shadow: 0 0 16px rgba(234, 87, 59, 0.72);
+}
+
+/* Guardian Tracker & Compass-Rose Radar */
+#guardian-tracker {
+  background: linear-gradient(170deg, rgba(5, 26, 39, 0.9) 0%, rgba(2, 14, 23, 0.94) 100%);
+  border: 1px solid rgba(239, 196, 114, 0.58);
+  border-radius: 12px;
+  padding: 7px 8px 8px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 232, 166, 0.18),
+    0 10px 24px rgba(0, 0, 0, 0.58);
+  backdrop-filter: blur(8px);
+  overflow: visible;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+#guardian-tracker.is-guardian-ready {
+  animation: nanoGuardianPulse 1.5s ease-in-out infinite;
+}
+
+#guardian-meter img {
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.75));
+}
+
+#guardian-meter span {
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+}
+
+.nano-radar-frame {
+  position: relative;
+  width: 126px;
+  height: 126px;
+  margin: 6px auto 1px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(circle at center, rgba(11, 51, 68, 0.94) 0%, rgba(3, 18, 28, 0.96) 72%, rgba(2, 11, 18, 0.98) 100%);
+  box-shadow:
+    inset 0 0 18px rgba(0, 0, 0, 0.8),
+    0 4px 12px rgba(0, 0, 0, 0.55);
+}
+
+.nano-radar-frame::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  background: url('nano_assets/ui_compass.webp') no-repeat center / contain;
+  pointer-events: none;
+  z-index: 3;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.72));
+}
+
+.nano-radar-frame::after {
+  content: '';
+  position: absolute;
+  inset: 14px;
+  border-radius: 50%;
+  border: 1px dashed rgba(239, 196, 114, 0.2);
+  background:
+    linear-gradient(90deg, transparent calc(50% - 0.5px), rgba(116, 198, 178, 0.14) 50%, transparent calc(50% + 0.5px)),
+    linear-gradient(0deg, transparent calc(50% - 0.5px), rgba(116, 198, 178, 0.14) 50%, transparent calc(50% + 0.5px));
+  pointer-events: none;
+  z-index: 1;
+}
+
+.nano-radar-frame > #journey-radar {
+  position: relative;
+  z-index: 2;
+  width: 90%;
+  height: auto;
+  margin: 0;
+  border: 0;
+  border-radius: 40%;
+  background: transparent;
+}
+
+/* Action Slots with Illustrated Medallions (ui_action_icons.webp) */
+#ui-layer .action-slots {
+  gap: 8px;
+  align-items: flex-end;
+}
+
+.action-slots .action-slot {
+  width: clamp(82px, 7.6vw, 108px);
+  height: auto;
+  min-height: 92px;
+  padding: 13px 5px 7px;
+  background: linear-gradient(175deg, rgba(8, 31, 45, 0.92) 0%, rgba(3, 15, 24, 0.95) 100%);
+  border: 1px solid rgba(214, 168, 86, 0.55);
+  border-radius: 12px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 232, 166, 0.18),
+    0 7px 20px rgba(0, 0, 0, 0.62);
+  backdrop-filter: blur(7px);
+  transition: transform 0.14s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.action-slots .action-slot::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border-radius: 9px;
+  border: 1px solid rgba(239, 196, 114, 0.12);
+  pointer-events: none;
+}
+
+.action-slots .action-slot.active {
+  border-color: var(--nano-gold-bright);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 190, 0.35),
+    0 0 0 1px rgba(255, 224, 130, 0.42),
+    0 0 18px rgba(242, 184, 72, 0.48),
+    0 7px 22px rgba(0, 0, 0, 0.62);
+  transform: translateY(-2px);
+}
+
+.action-slots .action-slot .nano-slot-icon {
+  display: block;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 3px;
+  border-radius: 50%;
+  background-image: url('nano_assets/ui_action_icons.webp');
+  background-repeat: no-repeat;
+  background-size: 300% 200%;
+  box-shadow: 0 3px 9px rgba(0, 0, 0, 0.68), 0 0 0 1px rgba(239, 196, 114, 0.32);
+  flex: none;
+  pointer-events: none;
+  transition: transform 0.16s ease, filter 0.16s ease;
+}
+
+.action-slots .action-slot.active .nano-slot-icon {
+  transform: scale(1.06);
+  filter: brightness(1.1) drop-shadow(0 0 6px rgba(255, 212, 102, 0.52));
+}
+
+.nano-slot-icon.icon-attack  { background-position: 0% 0%; }
+.nano-slot-icon.icon-special { background-position: 50% 0%; }
+.nano-slot-icon.icon-cast    { background-position: 100% 0%; }
+.nano-slot-icon.icon-dash    { background-position: 0% 100%; }
+.nano-slot-icon.icon-hex     { background-position: 50% 100%; }
+.nano-slot-icon.icon-awaken  { background-position: 100% 100%; }
+
+.action-slots .action-slot .key-badge {
+  background: linear-gradient(180deg, #ffe599 0%, #dca03a 100%);
+  color: #2b1504;
+  border: 1px solid #fff3c9;
+  border-radius: 5px;
+  padding: 1px 6px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
+  top: -10px;
+  z-index: 3;
+}
+
+.action-slots .action-slot .slot-label {
+  color: #f7efe0;
+  margin-top: 1px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+
+.action-slots .action-slot .slot-boon {
+  color: #f8d88a;
+  font-size: 10.5px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+
+/* Quick HUD Buttons */
+.quick-buttons .btn-hud {
+  background: linear-gradient(175deg, rgba(10, 34, 49, 0.92) 0%, rgba(3, 16, 25, 0.96) 100%);
+  border: 1px solid rgba(224, 184, 110, 0.56);
+  border-radius: 8px;
+  color: #f6e7c8;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 232, 166, 0.14),
+    0 5px 14px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(6px);
+  transition: transform 0.14s ease, border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+}
+
+.quick-buttons .btn-hud:hover {
+  transform: translateY(-1px);
+  border-color: var(--nano-gold-bright);
+  background: linear-gradient(175deg, rgba(22, 60, 78, 0.95) 0%, rgba(8, 28, 40, 0.97) 100%);
+  box-shadow: 0 7px 18px rgba(0, 0, 0, 0.62), 0 0 12px rgba(239, 196, 114, 0.25);
+}
+
+.quick-buttons .btn-hud:active {
+  transform: translateY(1px) scale(0.97);
+}
+
+/* Combo Chain Readout & Tutorial Card */
+#combo-chain-readout {
+  bottom: 112px;
+  background: linear-gradient(90deg, rgba(3, 16, 25, 0.45), rgba(6, 28, 42, 0.9) 22%, rgba(6, 28, 42, 0.9) 78%, rgba(3, 16, 25, 0.45));
+  border: 1px solid rgba(239, 196, 114, 0.54);
+  color: #ffeec2;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 232, 166, 0.18);
+  backdrop-filter: blur(6px);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+}
+
+#tutorial-card {
+  bottom: 152px;
+  background: linear-gradient(160deg, rgba(5, 25, 38, 0.93) 0%, rgba(2, 14, 23, 0.95) 100%);
+  border: 1px solid rgba(239, 196, 114, 0.6);
+  color: #f3e8d2;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 232, 166, 0.16),
+    0 10px 26px rgba(0, 0, 0, 0.62);
+  backdrop-filter: blur(8px);
+}
+
+/* ----------------------------------------------------------------------------
+   Modals & Dialogs — Dark Lacquer, Antique Gold Leaf, Jade Lotus Dividers
+   ---------------------------------------------------------------------------- */
+.modal-overlay {
+  background: rgba(1, 10, 16, 0.84);
+  backdrop-filter: blur(10px);
+}
+
+.modal-box {
+  position: relative;
+  background:
+    radial-gradient(ellipse at top, rgba(24, 62, 74, 0.92) 0%, rgba(5, 22, 33, 0.97) 56%, rgba(2, 12, 19, 0.99) 100%);
+  border: 1px solid rgba(239, 196, 114, 0.72);
+  border-radius: 18px;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 232, 166, 0.14),
+    inset 0 0 42px rgba(0, 0, 0, 0.45),
+    0 24px 72px rgba(0, 0, 0, 0.82);
+  animation: nanoFadeUp 0.2s ease;
+}
+
+.modal-title {
+  color: #ffe8ad;
+  text-shadow: 0 2px 0 rgba(78, 36, 10, 0.85), 0 0 16px rgba(239, 196, 114, 0.36);
+}
+
+.modal-subtitle {
+  color: #d3e1e5;
+}
+
+.modal-quote {
+  color: #f5deb1;
+  border-color: rgba(239, 196, 114, 0.36);
+}
+
+.boon-card {
+  background: linear-gradient(172deg, rgba(10, 35, 49, 0.94) 0%, rgba(4, 17, 26, 0.97) 100%);
+  border: 1px solid rgba(214, 168, 86, 0.5);
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 rgba(255, 232, 166, 0.12), 0 8px 22px rgba(0, 0, 0, 0.55);
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+
+.boon-card:hover {
+  border-color: var(--nano-gold-bright);
+  background: linear-gradient(172deg, rgba(19, 54, 70, 0.96) 0%, rgba(6, 24, 36, 0.98) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 238, 186, 0.26),
+    0 12px 26px rgba(0, 0, 0, 0.65),
+    0 0 20px rgba(239, 196, 114, 0.3);
+}
+
+.shop-resource-item {
+  background: linear-gradient(175deg, rgba(11, 39, 54, 0.92), rgba(4, 18, 28, 0.96));
+  border: 1px solid rgba(239, 196, 114, 0.38);
+}
+
+.modal-close-btn {
+  background: linear-gradient(180deg, rgba(18, 52, 66, 0.95), rgba(7, 25, 36, 0.98));
+  border: 1px solid rgba(239, 196, 114, 0.68);
+  color: #fff0c8;
+  border-radius: 9px;
+  transition: transform 0.14s ease, filter 0.15s ease, border-color 0.15s ease;
+}
+
+.modal-close-btn:hover {
+  border-color: var(--nano-gold-bright);
+  filter: brightness(1.12);
+}
+
+/* Pause Modal */
+#pause-modal .pause-box {
+  padding: 28px 26px;
+  background:
+    radial-gradient(ellipse at top, rgba(24, 62, 74, 0.95) 0%, rgba(4, 20, 31, 0.98) 65%);
+  border: 1px solid rgba(239, 196, 114, 0.78);
+  overflow: hidden;
+}
+
+#pause-modal .pause-box .nano-corner {
+  opacity: 0.78;
+}
+
+#pause-modal #pause-title::after {
+  content: '';
+  display: block;
+  width: 176px;
+  height: 28px;
+  margin: 8px auto 2px;
+  background: url('nano_assets/ui_divider.webp') no-repeat center / contain;
+  opacity: 0.9;
+}
+
+#pause-modal .pause-checkpoint-info {
+  background: rgba(8, 34, 48, 0.78);
+  border: 1px solid rgba(87, 188, 156, 0.42);
+  color: #dff0ec;
+}
+
+#pause-modal .pause-actions button {
+  position: relative;
+  border-radius: 9px;
+  background: linear-gradient(175deg, rgba(10, 34, 49, 0.94), rgba(4, 18, 28, 0.97));
+  border: 1px solid rgba(239, 196, 114, 0.52);
+  color: #f6e7c8;
+  transition: transform 0.14s ease, filter 0.15s ease, border-color 0.15s ease;
+}
+
+#pause-modal .pause-actions button:hover {
+  border-color: var(--nano-gold-bright);
+  filter: brightness(1.12);
+}
+
+#pause-modal .pause-actions .start-primary {
+  background: linear-gradient(180deg, #ffe79e 0%, #f0b64d 52%, #d48c27 100%);
+  border: 1px solid #fff0b6;
+  color: #3f2005;
+  text-shadow: 0 1px 0 rgba(255, 245, 210, 0.5);
+  box-shadow: inset 0 1px 0 rgba(255, 252, 232, 0.78), 0 6px 18px rgba(0, 0, 0, 0.48);
+}
+
+#pause-modal .pause-actions .save-exit-button {
+  background: linear-gradient(180deg, #c9462d 0%, #8b2216 100%);
+  border: 1px solid #ffd29b;
+  color: #fff3d6;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+  box-shadow: inset 0 1px 0 rgba(255, 226, 186, 0.35), 0 6px 18px rgba(0, 0, 0, 0.48);
+}
+
+/* 72 Transformations Altar Modal */
+#altar-modal .tree-modal-box {
+  background:
+    radial-gradient(circle at top, rgba(20, 52, 66, 0.94) 0%, rgba(4, 18, 28, 0.98) 70%);
+  border: 1px solid rgba(239, 196, 114, 0.72);
+  border-radius: 18px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.8), inset 0 0 0 1px rgba(255, 232, 166, 0.14);
+}
+
+#altar-modal .branch-btn {
+  background: rgba(6, 28, 41, 0.88);
+  border: 1px solid rgba(239, 196, 114, 0.36);
+  color: #e4eff1;
+  border-radius: 7px;
+}
+
+#altar-modal .branch-btn.active {
+  background: linear-gradient(180deg, #325763, #173440);
+  border-color: var(--nano-gold-bright);
+  color: var(--nano-gold-bright);
+}
+
+/* Quiz outer frame ONLY — never touch #quiz-host internals */
+#quiz-modal .quiz-box {
+  border-color: rgba(239, 196, 114, 0.74);
+  background: radial-gradient(ellipse at top, rgba(20, 52, 66, 0.96) 0%, rgba(4, 18, 28, 0.99) 72%);
+}
+
+/* Guardian Tree Dialog (#guardian-tree) */
+#guardian-tree {
+  position: relative;
+  background:
+    radial-gradient(ellipse at top, rgba(23, 62, 74, 0.96) 0%, rgba(5, 22, 33, 0.98) 68%, rgba(2, 12, 19, 0.99) 100%);
+  border: 1px solid rgba(239, 196, 114, 0.78);
+  border-radius: 20px;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 232, 166, 0.16),
+    0 26px 80px rgba(0, 0, 0, 0.85);
+  color: #fff3d6;
+}
+
+#guardian-tree::backdrop {
+  background: rgba(1, 10, 16, 0.82);
+  backdrop-filter: blur(8px);
+}
+
+#guardian-tree header {
+  padding-bottom: 12px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid rgba(239, 196, 114, 0.25);
+  position: relative;
+}
+
+#guardian-tree header::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -15px;
+  width: min(190px, 60%);
+  height: 28px;
+  transform: translateX(-50%);
+  background: url('nano_assets/ui_divider.webp') no-repeat center / contain;
+  pointer-events: none;
+}
+
+#guardian-tree header h2 {
+  color: #ffe8ad;
+  text-shadow: 0 2px 0 rgba(78, 36, 10, 0.85);
+}
+
+#guardian-tree header span {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(239, 196, 114, 0.14);
+  border: 1px solid rgba(239, 196, 114, 0.45);
+  color: #ffe399;
+  font-weight: 700;
+}
+
+#guardian-tree [data-back] {
+  background: linear-gradient(180deg, #1a4757, #0b2633);
+  border: 1px solid rgba(239, 196, 114, 0.62);
+  border-radius: 8px;
+  color: #fff0c9;
+  transition: border-color 0.15s ease, filter 0.15s ease;
+}
+
+#guardian-tree [data-back]:hover {
+  border-color: var(--nano-gold-bright);
+  filter: brightness(1.14);
+}
+
+#guardian-tree .guardian-node {
+  background: linear-gradient(168deg, rgba(6, 26, 39, 0.92), rgba(3, 14, 22, 0.96));
+  border-radius: 10px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 6px 16px rgba(0, 0, 0, 0.45);
+  transition: transform 0.14s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+#guardian-tree .guardian-node:enabled:hover {
+  transform: translateY(-2px);
+  background: linear-gradient(168deg, color-mix(in srgb, var(--accent) 18%, #0a2f40), rgba(5, 22, 33, 0.98));
+}
+
+#guardian-tree .guardian-node.learned {
+  box-shadow:
+    inset 0 0 18px color-mix(in srgb, var(--accent) 20%, transparent),
+    0 6px 16px rgba(0, 0, 0, 0.48);
+}
+
+/* Hero Combat Arts Modal (#journey-combat-modal / .journey-art-sheet) */
+#journey-combat-modal {
+  background: rgba(1, 10, 16, 0.84);
+  backdrop-filter: blur(10px);
+}
+
+.journey-art-sheet {
+  position: relative;
+  max-width: 100%;
+  overflow-x: hidden;
+  background:
+    radial-gradient(ellipse at top, rgba(24, 62, 74, 0.95) 0%, rgba(5, 21, 32, 0.98) 66%, rgba(2, 12, 19, 0.99) 100%);
+  border: 1px solid rgba(239, 196, 114, 0.76);
+  border-radius: 22px;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 232, 166, 0.14),
+    0 26px 84px rgba(0, 0, 0, 0.86);
+  color: #f4ece0;
+}
+
+.journey-art-sheet header {
+  position: relative;
+  padding-bottom: 14px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid rgba(239, 196, 114, 0.24);
+}
+
+.journey-art-sheet header::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -14px;
+  width: min(190px, 60%);
+  height: 26px;
+  transform: translateX(-50%);
+  background: url('nano_assets/ui_divider.webp') no-repeat center / contain;
+  pointer-events: none;
+}
+
+.journey-art-sheet small {
+  color: #f3ca78;
+}
+
+.journey-art-sheet h2 {
+  color: #ffe8ad;
+  text-shadow: 0 2px 0 rgba(78, 36, 10, 0.8);
+}
+
+.journey-art-sheet > strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(239, 196, 114, 0.14);
+  border: 1px solid rgba(239, 196, 114, 0.44);
+  color: #ffe49c;
+}
+
+.journey-art-grid article {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  background: linear-gradient(170deg, rgba(8, 30, 44, 0.94) 0%, rgba(3, 15, 24, 0.97) 100%);
+  border: 1px solid rgba(214, 168, 86, 0.34);
+  border-radius: 16px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 26px rgba(0, 0, 0, 0.52);
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.journey-art-grid article::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, var(--art-color, var(--nano-gold)), transparent);
+  opacity: 0.72;
+}
+
+.journey-art-grid article.equipped {
+  border-color: var(--art-color, var(--nano-gold));
+  box-shadow:
+    inset 0 0 30px color-mix(in srgb, var(--art-color, #efc472) 18%, transparent),
+    0 12px 28px rgba(0, 0, 0, 0.62);
+}
+
+.journey-art-grid article h3 {
+  color: #fff0cc;
+}
+
+.journey-art-ranks span {
+  background: rgba(3, 14, 22, 0.85);
+  border-color: rgba(214, 168, 86, 0.45);
+  color: #c3d2d8;
+}
+
+.journey-art-ranks .learned {
+  box-shadow: 0 0 10px color-mix(in srgb, var(--art-color, #efc472) 55%, transparent);
+}
+
+.journey-art-sheet button {
+  background: linear-gradient(175deg, rgba(16, 48, 63, 0.94), rgba(6, 23, 34, 0.98));
+  border: 1px solid rgba(239, 196, 114, 0.55);
+  color: #fff0ce;
+  border-radius: 9px;
+  transition: transform 0.14s ease, filter 0.15s ease, border-color 0.15s ease;
+}
+
+.journey-art-sheet button:hover:not(:disabled) {
+  border-color: var(--nano-gold-bright);
+  filter: brightness(1.12);
+}
+
+.journey-art-sheet button[data-invest]:not(:disabled) {
+  background: linear-gradient(180deg, #ffe291 0%, #dda038 100%);
+  color: #3a1d04;
+  border-color: #fff2c2;
+}
+
+/* ----------------------------------------------------------------------------
+   Responsive Overrides — Strictly Preserve combat-guardians.css Geometry
+   ---------------------------------------------------------------------------- */
+@media (max-width: 1180px) {
+  .nano-radar-frame {
+    width: 110px;
+    height: 110px;
+  }
+}
+
+@media (max-width: 900px), (hover: none) and (pointer: coarse) {
+  #ui-layer .player-bars {
+    padding: 5px 7px;
+    border-radius: 9px;
+  }
+
+  #ui-layer .bar-wrapper.has-nano-emblem .bar-text {
+    padding-left: 20px;
+  }
+
+  .nano-bar-emblem {
+    width: 18px;
+    height: 18px;
+    left: -3px;
+  }
+
+  .nano-bar-emblem.awaken {
+    width: 15px;
+    height: 15px;
+    left: -2px;
+  }
+
+  #ui-layer .top-center-hud {
+    padding: 4px 8px;
+    background: linear-gradient(90deg, rgba(3, 18, 28, 0.72), transparent);
+  }
+
+  #ui-layer .currency-panel {
+    padding: 4px 6px;
+    border-radius: 8px;
+  }
+
+  #guardian-tracker {
+    padding: 5px 6px;
+    border-radius: 10px;
+  }
+
+  .nano-radar-frame {
+    width: 82px;
+    height: 82px;
+    margin: 4px auto 1px;
+  }
+
+  .nano-radar-frame > #journey-radar {
+    max-width: 74px;
+    width: 90%;
+  }
+
+  #ui-layer .quick-buttons .btn-hud {
+    border-radius: 10px;
+    background: linear-gradient(175deg, rgba(7, 29, 43, 0.92), rgba(2, 14, 23, 0.95));
+    border: 1px solid rgba(239, 196, 114, 0.62);
+  }
+
+  .touch-controls .touch-action {
+    background: radial-gradient(circle at 35% 30%, rgba(16, 52, 66, 0.9), rgba(3, 17, 26, 0.92));
+    border: 2px solid #efc982;
+    color: #fff2c8;
+    box-shadow: inset 0 1px 0 rgba(255, 240, 196, 0.28), 0 4px 12px rgba(0, 0, 0, 0.65);
+  }
+
+  .touch-controls .touch-action.primary {
+    color: #3a1a03;
+    border-color: #fff1be;
+    background: radial-gradient(circle at 35% 30%, #fff0b6, #e99a32 72%, #b56114 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), 0 4px 14px rgba(0, 0, 0, 0.68), 0 0 16px rgba(245, 179, 54, 0.42);
+  }
+
+  .touch-controls .touch-stick {
+    border-color: rgba(239, 196, 114, 0.5);
+    background: radial-gradient(circle, rgba(10, 38, 52, 0.42), rgba(2, 14, 22, 0.68));
+  }
+
+  .touch-controls .touch-stick-knob {
+    background: radial-gradient(circle at 35% 30%, #ffe8a3, #c9862a);
+    border: 1px solid #fff2c4;
+  }
+
+  #combo-chain-readout { bottom: 204px; }
+  #tutorial-card { bottom: 232px; }
+}
+
+@media (max-width: 700px) {
+  .journey-art-sheet {
+    padding: 15px 14px;
+    border-radius: 16px;
+  }
+
+  .journey-art-grid {
+    gap: 12px;
+  }
+
+  .journey-art-grid article {
+    padding: 15px 14px;
+  }
+
+  .journey-art-sheet header {
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+
+  .journey-art-sheet button {
+    margin: 4px 4px 0 0;
+  }
+
+  .nano-corner {
+    width: 22px;
+    height: 22px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 620px) {
+  #ui-layer .player-bars {
+    padding: 4px 6px;
+  }
+
+  #ui-layer .currency-panel {
+    width: fit-content;
+    margin-left: auto;
+    padding: 3px 8px;
+  }
+
+  #guardian-tracker .nano-corner.compact {
+    display: none;
+  }
+
+  #ui-layer .quick-buttons {
+    top: 86px;
+  }
+
+  .nano-bar-emblem {
+    width: 16px;
+    height: 16px;
+  }
+
+  .nano-bar-emblem.awaken {
+    width: 14px;
+    height: 14px;
+  }
+
+  #ui-layer .bar-wrapper.has-nano-emblem .bar-text {
+    padding-left: 19px;
+  }
+
+  .nano-radar-frame {
+    position: absolute;
+    right: calc(100% + 8px);
+    top: 0;
+    width: 44px;
+    height: 44px;
+    margin: 0;
+  }
+
+  .nano-radar-frame::before {
+    inset: -3px;
+  }
+
+  .nano-radar-frame::after {
+    inset: 6px;
+  }
+
+  .nano-radar-frame > #journey-radar {
+    position: static;
+    width: 36px;
+    max-width: 36px;
+  }
+
+  #tutorial-card { bottom: 40px; }
+  #combo-chain-readout { bottom: 6px; }
+}
+
+/* ----------------------------------------------------------------------------
+   Reduced Motion Respect
+   ---------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  #start-screen .start-actions .start-primary::before,
+  #ui-layer .boss-bar-fill,
+  #ui-layer .bar-wrapper.is-awaken-ready,
+  #guardian-tracker.is-guardian-ready,
+  #nano-vignette.is-low-hp,
+  #nano-vignette.is-critical-hp,
+  .modal-box {
+    animation: none !important;
+  }
+
+  #nano-vignette.is-low-hp {
+    opacity: 0.45;
+  }
+
+  #nano-vignette.is-critical-hp {
+    opacity: 0.72;
+  }
+
+  #ui-layer .player-bars,
+  #ui-layer .currency-panel,
+  #guardian-tracker,
+  .action-slots .action-slot,
+  .quick-buttons .btn-hud,
+  #combo-chain-readout,
+  #tutorial-card,
+  .modal-overlay,
+  #journey-combat-modal,
+  #guardian-tree::backdrop,
+  #start-screen .hero-option,
+  .journey-guide details[open] {
+    backdrop-filter: none !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
+}

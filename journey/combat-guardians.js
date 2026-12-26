@@ -76,7 +76,10 @@
     function add(n) {
       if (charge===3) return;
       charge=Math.min(3,charge+n);
-      if (charge===3) env.chime();
+      if (charge===3) {
+        env.chime();
+        root.NanoAssets?.hooks?.audio?.guardianReady?.();
+      }
     }
     function defeated(enemy) {
       if (!active() || enemy.isAlly || enemy.isBoss) return;
@@ -90,6 +93,8 @@
       if (!active() || dodged || !p.isDashing || p.dashMaxDuration-p.dashDuration>.15) return;
       dodged=true;
       add(3);
+      root.NanoAssets?.hooks?.audio?.perfectDodge?.();
+      root.NanoAssets?.hooks?.gameplay?.recordPerfectDodge?.(p);
       env.notice(p,text('完美闪避','Perfect dodge'),path().color);
     }
     function absorb(p,damage) {
@@ -114,6 +119,7 @@
       charge=0;
       const g=path(), r=rank();
       burst={x:target.x,y:target.y,time:.52};
+      root.NanoAssets?.hooks?.audio?.guardianTrigger?.(g.id);
       env.notice(p,label(g.name)+' · '+label(g.style),g.color);
       if (g.id==='tiger') {
         const limit=p.maxDashCharges+p.getActiveFormSkillRank('roc_fly');
@@ -158,7 +164,11 @@
         if (d.age>14) return false;
         if (charge===3) return true;
         const dist=distance(p,d);
-        if (dist<34) { add(1); return false; }
+        if (dist<34) {
+          add(1);
+          root.NanoAssets?.hooks?.audio?.pickup?.('seal');
+          return false;
+        }
         if (dist<(p.isDashing?240:128)) {
           const k=Math.min(1,dt*590/dist);
           d.x+=(p.x-d.x)*k; d.y+=(p.y-d.y)*k;
@@ -170,51 +180,32 @@
       if (game.chamberCleared || !game.hasStarted || game.isStoryChamber) return;
       const p=player(), g=path(), reduced=game.reducedMotion;
       const img=icons[g.id];
+      const formsFx=root.NanoAssets?.hooks?.forms;
       ctx.save();
       ctx.imageSmoothingEnabled=true;
-      ctx.lineWidth=2;
-      ctx.strokeStyle=g.color;
-      ctx.fillStyle=g.color;
       function medal(x,y,size) {
         if (img.complete && img.naturalWidth) ctx.drawImage(img,x-size/2,y-size/2,size,size);
-        else {ctx.beginPath();ctx.arc(x,y,size*.4,0,Math.PI*2);ctx.fill();}
       }
       for (const d of drops) {
         const lift=reduced?0:Math.sin(d.age*4)*3;
         ctx.globalAlpha=Math.min(1,14-d.age);
-        ctx.beginPath();ctx.ellipse(d.x,d.y+12,16,5,0,0,Math.PI*2);ctx.stroke();
+        formsFx?.drawGuardianDropHalo?.(ctx,d.x,d.y+10,g.color,d.age,reduced);
         medal(d.x,d.y+lift-4,30);
       }
       ctx.globalAlpha=1;
       if (shield>0 || charge===3) {
-        ctx.beginPath();ctx.ellipse(p.x,p.y+30,43,13,0,0,Math.PI*2);ctx.stroke();
-        if (shield>0) {
-          ctx.globalAlpha=.16;
-          ctx.beginPath();ctx.arc(p.x,p.y,50,0,Math.PI*2);ctx.fill();
-          ctx.globalAlpha=.72;ctx.stroke();
-        }
+        formsFx?.drawGuardianDropHalo?.(ctx,p.x,p.y+28,g.color,clock,reduced);
+        if (shield>0) formsFx?.drawGuardianShield?.(ctx,p.x,p.y,58,clock,reduced);
         if (charge===3) medal(p.x+38,p.y-49+(reduced?0:Math.sin(clock*5)*3),31);
       }
       for (const f of flashes) {
-        ctx.globalAlpha=Math.min(1,f.time*6);
-        ctx.beginPath();ctx.moveTo(f.x,f.y);
-        for(let i=1;i<8;i++) ctx.lineTo(f.x+(f.tx-f.x)*i/8+(i%2?7:-7),f.y+(f.ty-f.y)*i/8+(i%2?-7:7));
-        ctx.lineTo(f.tx,f.ty);ctx.lineWidth=6;ctx.stroke();
-        ctx.lineWidth=2;ctx.strokeStyle='#fff';ctx.stroke();ctx.strokeStyle=g.color;
+        formsFx?.drawGuardianLightning?.(ctx,f.x,f.y,f.tx,f.ty,f.time,reduced);
       }
       if (burst) {
         const t=reduced?.5:1-burst.time/.52;
         ctx.globalAlpha=Math.min(1,burst.time*4);
         medal(burst.x,burst.y-68-t*35,54);
-        ctx.lineWidth=3;
-        if (g.id==='tiger') {
-          for (let i=-1;i<=1;i++) {
-            ctx.beginPath();ctx.moveTo(burst.x-34+i*15,burst.y+48);
-            ctx.lineTo(burst.x+30+i*15,burst.y-48);ctx.stroke();
-          }
-        } else {
-          ctx.beginPath();ctx.arc(burst.x,burst.y,40+t*76,0,Math.PI*2);ctx.stroke();
-        }
+        formsFx?.drawGuardianBurst?.(ctx,g.id,burst.x,burst.y,t,reduced);
       }
       ctx.restore();
     }

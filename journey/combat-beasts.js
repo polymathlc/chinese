@@ -79,37 +79,7 @@
   function warning(ctx,e) {
     const w = e.intent;
     if (!w?.windup || e.isDying || e.isKnockedDown) return;
-    const progress = 1-w.windup/w.time;
-    const fox = e.behavior === 'foxfire';
-    ctx.save();
-    ctx.translate(e.x,e.y);
-    ctx.rotate(w.angle);
-    ctx.lineCap = 'round';
-    if (fox) {
-      for (const offset of spread) {
-        ctx.save();
-        ctx.rotate(offset);
-        ctx.setLineDash([9,7]);
-        ctx.beginPath();ctx.moveTo(24,0);ctx.lineTo(440,0);
-        ctx.lineWidth=5;ctx.strokeStyle='#370b50c9';ctx.stroke();
-        ctx.lineWidth=2;ctx.strokeStyle='#ffc6ff';ctx.stroke();
-        ctx.restore();
-      }
-    } else {
-      ctx.beginPath();
-      ctx.roundRect(-laneRadius,-laneRadius,rushDistance+2*laneRadius,laneRadius*2,laneRadius);
-      ctx.fillStyle='rgba(190,25,20,.32)';ctx.fill();
-      ctx.strokeStyle='#ffb892';ctx.lineWidth=2;ctx.stroke();
-      ctx.fillStyle='rgba(255,76,32,.47)';
-      ctx.fillRect(0,-laneRadius,rushDistance*progress,laneRadius*2);
-      ctx.strokeStyle='#ffe5ac';ctx.lineWidth=3;
-      for (let i=60;i<rushDistance;i+=55) {
-        ctx.beginPath();ctx.moveTo(i,-10);ctx.lineTo(i+10,0);ctx.lineTo(i,10);ctx.stroke();
-      }
-    }
-    ctx.beginPath();ctx.arc(0,0,e.radius+15,-Math.PI/2,progress*2*Math.PI-Math.PI/2);
-    ctx.strokeStyle=fox?'#ffa1ff':'#ffe27a';ctx.lineWidth=4;ctx.stroke();
-    ctx.restore();
+    if (root.NanoAssets?.hooks?.forms?.drawBeastWarning?.(ctx, e)) return;
   }
 
   function load() {
