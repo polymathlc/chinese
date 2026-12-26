@@ -1852,11 +1852,23 @@
 
   </div>
 
-  <link rel="stylesheet" href="combat-arts.css?v=1.1.0">
-  <link rel="stylesheet" href="combat-guardians.css?v=1.2.0">
-  <script src="combat-beasts.js?v=1.2.0"></script>
-  <script src="combat-guardians.js?v=1.2.0"></script>
-  <script src="combat-arts.js?v=1.2.0"></script>
+  <link rel="stylesheet" href="combat-arts.css?v=2.0.0">
+  <link rel="stylesheet" href="combat-guardians.css?v=2.0.0">
+  <link rel="stylesheet" href="nano-ui.css?v=2.0.0">
+  <script src="nano-engine.js?v=2.0.0"></script>
+  <script src="nano-vfx-slashes.js?v=2.0.0"></script>
+  <script src="nano-vfx-elements.js?v=2.0.0"></script>
+  <script src="nano-projectiles.js?v=2.0.0"></script>
+  <script src="nano-forms-guardians.js?v=2.0.0"></script>
+  <script src="nano-biomes-a.js?v=2.0.0"></script>
+  <script src="nano-biomes-b.js?v=2.0.0"></script>
+  <script src="nano-world-fx.js?v=2.0.0"></script>
+  <script src="nano-gameplay.js?v=2.0.0"></script>
+  <script src="nano-audio.js?v=2.0.0"></script>
+  <script src="nano-ui.js?v=2.0.0"></script>
+  <script src="combat-beasts.js?v=2.0.0"></script>
+  <script src="combat-guardians.js?v=2.0.0"></script>
+  <script src="combat-arts.js?v=2.0.0"></script>
   <script>
     const ASSETS = {
       "hero": "assets_webp/hero.28f41614a234.webp",
@@ -5054,6 +5066,7 @@
               finalDmg = journeyCombat.melee(this, enemy, finalDmg, pending);
               finalDmg = guardians.strike(this, enemy, finalDmg, pending);
               enemy.takeDamage(finalDmg, crit, isHeavyHit);
+              nanoGameplay?.recordHit?.(enemy, isHeavyHit ? 1.2 : 0.72, crit, attackAngle);
               if (isProgressiveSweep) pending.hitTargets.add(enemy);
               if (ruyiContactShape) {
                 // The enemy holds its authored hurt/defeat silhouette long
@@ -7154,21 +7167,8 @@
       }
 
       draw(ctx) {
-        ctx.save();
-        ctx.translate(this.x, this.y);
-        ctx.rotate(this.angle);
-        ctx.shadowColor = '#f59e0b'; ctx.shadowBlur = 12;
-        ctx.fillStyle = '#78350f';
-        ctx.fillRect(-16, -5, 29, 10);
-        ctx.fillStyle = '#fbbf24';
-        ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(8, -9); ctx.lineTo(8, 9); ctx.closePath(); ctx.fill();
-        ctx.strokeStyle = '#fde68a'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(-12, 0, 7, 0, Math.PI * 2); ctx.stroke();
-        for (let i = 0; i < 4; i++) {
-          const a = this.life * 18 + i * Math.PI / 2;
-          ctx.beginPath(); ctx.moveTo(-12, 0); ctx.lineTo(-12 + Math.cos(a) * 12, Math.sin(a) * 12); ctx.stroke();
-        }
-        ctx.restore();
+        const projFx = window.NanoAssets?.hooks?.projectiles;
+        if (projFx?.drawRocket(ctx, this, window._nanoClock || (2.4 - this.life), gameState.reducedMotion)) return;
       }
     }
 
@@ -8772,6 +8772,10 @@
         }
 
         // KNOCKDOWN & RECOVERY ANIMATION
+        const _nanoTr = (typeof nanoGameplay !== 'undefined' && nanoGameplay?.getTransform) ? nanoGameplay.getTransform(this) : null;
+        if (_nanoTr && (_nanoTr.offsetX || _nanoTr.offsetY)) ctx.translate(_nanoTr.offsetX, _nanoTr.offsetY);
+        if (_nanoTr && (_nanoTr.scaleX !== 1 || _nanoTr.scaleY !== 1)) ctx.scale(_nanoTr.scaleX, _nanoTr.scaleY);
+        if (_nanoTr && _nanoTr.flash > 0.04) ctx.filter = `brightness(${(1 + _nanoTr.flash * 1.15).toFixed(2)})`;
         if (this.isKnockedDown) {
           const kdProg = 1 - (this.knockdownTimer / this.knockdownMaxDuration);
           let tilt = this.knockdownAngle;
@@ -8811,23 +8815,32 @@
           ctx.save();
           ctx.translate(tz.x - this.x, tz.y - this.y);
 
-          const progress = 1 - (tz.timer / tz.maxTimer);
-
-          ctx.beginPath();
-          ctx.arc(0, 0, tz.radius, 0, Math.PI * 2);
-          ctx.strokeStyle = 'rgba(239, 68, 68, 0.85)';
-          ctx.lineWidth = 3;
-          ctx.stroke();
-
-          ctx.beginPath();
-          ctx.arc(0, 0, tz.radius * progress, 0, Math.PI * 2);
-          ctx.fillStyle = 'rgba(250, 204, 21, 0.35)';
-          ctx.fill();
+          const progress = Math.max(0, Math.min(1, 1 - (tz.timer / tz.maxTimer)));
+          const formsFx = window.NanoAssets?.hooks?.forms;
+          const elemFx = window.NanoAssets?.hooks?.elements;
+          if (formsFx?.drawGuardianDropHalo) {
+            ctx.save(); ctx.globalAlpha = 0.72 + progress * 0.25;
+            formsFx.drawGuardianDropHalo(ctx, 0, 0, '#ef4444', window._nanoClock || progress * 4, gameState.reducedMotion);
+            ctx.restore();
+          }
+          if (window.NanoAssets?.isReady?.('telegraph_ring')) {
+            const col = Math.min(3, Math.floor(progress * 4));
+            window.NanoAssets.drawFrame(ctx, 'telegraph_ring', col, 1, {
+              width: tz.radius * 2.15, height: tz.radius * 2.15, alpha: 0.9
+            });
+          }
+          if (elemFx?.drawShockwave) {
+            elemFx.drawShockwave(ctx, { x: 0, y: 0, currentRadius: tz.radius * (0.25 + progress * 0.75), maxRadius: tz.radius, alpha: 0.55 + progress * 0.35, color: '#facc15' });
+          }
 
           ctx.font = getCanvasFont(15, 700);
-          ctx.fillStyle = '#facc15';
           ctx.textAlign = 'center';
-          ctx.fillText(uiText('⚠️ 如来神掌降临 (快按空格闪避!)', "⚠️ Buddha's Palm incoming (Press Space to dodge!)"), 0, -tz.radius - 10);
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = 'rgba(20,8,4,0.92)';
+          const palmMsg = uiText('⚠️ 如来神掌降临 (快按空格闪避!)', "⚠️ Buddha's Palm incoming (Press Space to dodge!)");
+          ctx.strokeText(palmMsg, 0, -tz.radius - 10);
+          ctx.fillStyle = '#fde68a';
+          ctx.fillText(palmMsg, 0, -tz.radius - 10);
 
           ctx.restore();
         }
@@ -9193,28 +9206,35 @@
         }
 
         if (this.burnTimer > 0) {
-          ctx.beginPath();
-          ctx.arc(0, 0, this.radius + 6, 0, Math.PI * 2);
-          ctx.strokeStyle = '#f97316';
-          ctx.lineWidth = 3;
-          ctx.stroke();
+          if (window.NanoAssets?.isReady?.('elem_lightning_fire')) {
+            const fCol = gameState.reducedMotion ? 1 : Math.floor((window._nanoClock || 0) * 10) % 4;
+            window.NanoAssets.drawFrame(ctx, 'elem_lightning_fire', fCol, 1, {
+              y: 6, width: this.radius * 2.5, height: this.radius * 2.1, alpha: 0.42, composite: 'lighter'
+            });
+          }
         }
         if (this.freezeTimer > 0) {
-          ctx.beginPath();
-          ctx.arc(0, 0, this.radius + 8, 0, Math.PI * 2);
-          ctx.strokeStyle = '#38bdf8';
-          ctx.lineWidth = 3;
-          ctx.stroke();
+          if (window.NanoAssets?.isReady?.('forms_phoenix_shield')) {
+            const iCol = gameState.reducedMotion ? 0 : Math.floor((window._nanoClock || 0) * 6) % 4;
+            window.NanoAssets.drawFrame(ctx, 'forms_phoenix_shield', iCol, 0, {
+              y: 0, width: this.radius * 2.5, height: this.radius * 2.5, alpha: 0.55, tintFilter: 'hue-rotate(175deg) saturate(1.25)'
+            });
+          }
         }
 
+        ctx.filter = 'none';
         if (!this.isBoss && !this.isDying) {
-          const hpPct = Math.max(0, this.hp / this.maxHp);
-          const barW = this.radius * 2;
+          const barW = Math.max(44, this.radius * 2.1);
           if (JourneyBeasts.isBeast(this)) ctx.translate(0, -16);
-          ctx.fillStyle = '#110e18';
-          ctx.fillRect(-barW / 2, -this.radius - 14, barW, 6);
-          ctx.fillStyle = this.isAlly ? '#4ade80' : '#ef4444';
-          ctx.fillRect(-barW / 2, -this.radius - 14, barW * hpPct, 6);
+          if (typeof nanoGameplay !== 'undefined' && nanoGameplay?.drawEnemyHealthBar) {
+            nanoGameplay.drawEnemyHealthBar(ctx, this, barW);
+          } else {
+            const hpPct = Math.max(0, this.hp / this.maxHp);
+            ctx.fillStyle = '#110e18';
+            ctx.fillRect(-barW / 2, -this.radius - 14, barW, 6);
+            ctx.fillStyle = this.isAlly ? '#4ade80' : '#ef4444';
+            ctx.fillRect(-barW / 2, -this.radius - 14, barW * hpPct, 6);
+          }
         }
 
         ctx.restore();
@@ -9305,23 +9325,18 @@
       }
 
       draw(ctx) {
+        const projFx = window.NanoAssets?.hooks?.projectiles;
+        if (projFx?.drawBossBolt(ctx, this, this.animClock, gameState.reducedMotion)) return;
         const image = loadedImages['boss_skill_fx'];
-        ctx.save();
-        ctx.translate(this.x, this.y);
-        ctx.rotate(Math.atan2(this.vy, this.vx));
-        ctx.shadowColor = this.color;
-        ctx.shadowBlur = 14;
         if (image && image.complete && image.naturalWidth > 0) {
+          ctx.save();
+          ctx.translate(this.x, this.y);
+          ctx.rotate(Math.atan2(this.vy, this.vx));
           const cell = 256;
           const frame = 2 + Math.floor(this.animClock * 18) % 2;
           ctx.drawImage(image, frame * cell, 0, cell, cell, -48, -48, 96, 96);
-        } else {
-          ctx.fillStyle = this.color;
-          ctx.beginPath();
-          ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.restore();
         }
-        ctx.restore();
       }
     }
 
@@ -9361,14 +9376,8 @@
       }
 
       draw(ctx) {
-        ctx.save();
-        ctx.shadowColor = this.color;
-        ctx.shadowBlur = 12;
-        ctx.beginPath();
-        ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
-        ctx.fillStyle = this.color;
-        ctx.fill();
-        ctx.restore();
+        const projFx = window.NanoAssets?.hooks?.projectiles;
+        if (projFx?.drawProjectile(ctx, this, window._nanoClock || 0, gameState.reducedMotion)) return;
       }
     }
 
@@ -9529,18 +9538,7 @@
       draw(ctx) {
         if (!this.alive) return;
         const img = loadedImages['ruyi_boomerang_spin'];
-        ctx.save();
-        ctx.globalAlpha = 0.42;
-        ctx.strokeStyle = this.color;
-        ctx.lineWidth = this.isTitan ? 7 : 5;
-        ctx.lineCap = 'round';
-        ctx.shadowColor = this.color;
-        ctx.shadowBlur = 12;
-        ctx.beginPath();
-        ctx.moveTo(this.prevX, this.prevY);
-        ctx.lineTo(this.x, this.y);
-        ctx.stroke();
-        ctx.restore();
+        window.NanoAssets?.hooks?.projectiles?.drawRuyiTrail?.(ctx, this);
 
         if (img && img.complete && img.naturalWidth > 0) {
           const cell = 220;
@@ -9625,26 +9623,7 @@
         this.y -= dt * 18;
       }
       draw(ctx) {
-        const progress = 1 - this.alpha;
-        ctx.save();
-        ctx.translate(this.x, this.y);
-        ctx.globalAlpha = Math.sin(Math.min(1, progress) * Math.PI) * 0.82;
-        ctx.rotate(this.angle);
-        ctx.strokeStyle = this.color;
-        ctx.shadowColor = this.color;
-        ctx.shadowBlur = 10;
-        ctx.lineWidth = 2.5;
-        const radius = (24 + progress * 18) * this.scale;
-        ctx.beginPath(); ctx.arc(0, 0, radius, 0, Math.PI * 2); ctx.stroke();
-        for (let i = 0; i < 4; i++) {
-          const a = i * Math.PI / 2;
-          ctx.beginPath(); ctx.moveTo(Math.cos(a) * (radius - 7), Math.sin(a) * (radius - 7)); ctx.lineTo(Math.cos(a) * (radius + 7), Math.sin(a) * (radius + 7)); ctx.stroke();
-        }
-        ctx.rotate(-this.angle);
-        ctx.font = `${Math.round(19 * this.scale)}px "Segoe UI Emoji", sans-serif`;
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffffff';
-        ctx.fillText(this.glyph, 0, 0);
-        ctx.restore();
+        window.NanoAssets?.hooks?.forms?.drawSkillRune?.(ctx, this);
       }
     }
 
@@ -9665,30 +9644,7 @@
         this.angle += dt * (this.form === 'roc' ? 6 : 2.6);
       }
       draw(ctx) {
-        const p = 1 - this.alpha;
-        const colors = { dragon:'#38bdf8', tiger:'#f59e0b', roc:'#fde047', ape:'#ea580c', tortoise:'#34d399' };
-        const color = colors[this.form] || '#facc15';
-        ctx.save();
-        ctx.translate(this.x, this.y);
-        ctx.globalAlpha = Math.sin(Math.min(1, p) * Math.PI) * 0.72;
-        ctx.strokeStyle = color; ctx.fillStyle = color; ctx.shadowColor = color; ctx.shadowBlur = 12; ctx.lineWidth = 3;
-        const r = this.radius * (0.30 + p * 0.70);
-        if (this.form === 'dragon') {
-          for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(0, 0, r * (0.45 + i * .25), this.angle + i, this.angle + i + Math.PI * 1.35); ctx.stroke(); }
-          for (let i = 0; i < 7; i++) { const a=i*Math.PI*2/7+this.angle; ctx.beginPath(); ctx.moveTo(Math.cos(a)*r*.18,Math.sin(a)*r*.18); ctx.lineTo(Math.cos(a+.12)*r*.72,Math.sin(a+.12)*r*.72); ctx.lineTo(Math.cos(a-.08)*r,Math.sin(a-.08)*r); ctx.stroke(); }
-        } else if (this.form === 'tiger') {
-          for (let i = 0; i < 3; i++) { const a=-.7+i*.7; ctx.beginPath(); ctx.moveTo(-r*.65,Math.sin(a)*20); ctx.quadraticCurveTo(0,-r*(.55-i*.12),r*.72,Math.cos(a)*30); ctx.stroke(); }
-          ctx.beginPath(); ctx.arc(0,0,r*.75,0,Math.PI*2); ctx.stroke();
-        } else if (this.form === 'roc') {
-          for (let i = 0; i < 12; i++) { const a=this.angle+i*Math.PI*2/12; const rr=r*(.35+(i%3)*.2); ctx.save(); ctx.translate(Math.cos(a)*rr,Math.sin(a)*rr); ctx.rotate(a); ctx.beginPath(); ctx.ellipse(0,0,18,5,0,0,Math.PI*2); ctx.stroke(); ctx.restore(); }
-        } else if (this.form === 'ape') {
-          for (let i = 0; i < 10; i++) { const a=i*Math.PI*2/10; ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(Math.cos(a)*r*.45,Math.sin(a)*r*.45); ctx.lineTo(Math.cos(a+.16)*r,Math.sin(a+.16)*r); ctx.stroke(); }
-          ctx.lineWidth=6; ctx.beginPath(); ctx.arc(0,0,r*.72,0,Math.PI*2); ctx.stroke();
-        } else {
-          for (let ring = 0; ring < 3; ring++) { ctx.beginPath(); ctx.arc(0,0,r*(.42+ring*.24),this.angle*(ring%2?-1:1),this.angle*(ring%2?-1:1)+Math.PI*1.55); ctx.stroke(); }
-          for (let i=0;i<6;i++){const a=i*Math.PI/3;ctx.beginPath();ctx.moveTo(Math.cos(a)*r*.32,Math.sin(a)*r*.32);ctx.lineTo(Math.cos(a)*r*.82,Math.sin(a)*r*.82);ctx.stroke();}
-        }
-        ctx.restore();
+        window.NanoAssets?.hooks?.forms?.drawFormSpell?.(ctx, this);
       }
     }
 
@@ -9707,8 +9663,7 @@
         }
       }
       draw(ctx) {
-        ctx.save(); ctx.globalAlpha=this.alpha*.35; ctx.strokeStyle=this.color; ctx.lineWidth=4; ctx.shadowColor=this.color; ctx.shadowBlur=10;
-        ctx.beginPath(); ctx.arc(this.x,this.y,this.radius*(.35+(1-this.alpha)*.65),0,Math.PI*2); ctx.stroke(); ctx.restore();
+        window.NanoAssets?.hooks?.forms?.drawFormSpell?.(ctx, this);
       }
     }
 
@@ -9723,8 +9678,7 @@
         if(this.life<=0)this.alive=false;
       }
       draw(ctx) {
-        ctx.save();ctx.translate(this.x,this.y);ctx.rotate(this.angle);ctx.shadowColor=this.color;ctx.shadowBlur=9;ctx.strokeStyle=this.color;ctx.fillStyle='rgba(254,240,138,.55)';ctx.lineWidth=2;
-        ctx.beginPath();ctx.moveTo(17,0);ctx.quadraticCurveTo(-2,-8,-17,0);ctx.quadraticCurveTo(-2,8,17,0);ctx.fill();ctx.stroke();ctx.beginPath();ctx.moveTo(-14,0);ctx.lineTo(14,0);ctx.stroke();ctx.restore();
+        window.NanoAssets?.hooks?.projectiles?.drawFeather?.(ctx, this, 1.05 - this.life, gameState.reducedMotion);
       }
     }
 
@@ -9834,42 +9788,7 @@
       }
 
       draw(ctx) {
-        ctx.save();
-        ctx.translate(this.x, this.y);
-        ctx.rotate(this.angle);
-        ctx.globalAlpha = this.alpha;
-
-        const prog = 1 - this.alpha;
-        const currentLen = this.length * (0.4 + prog * 0.6);
-
-        // Golden spear shaft
-        ctx.strokeStyle = '#b45309';
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.moveTo(10, 0);
-        ctx.lineTo(currentLen, 0);
-        ctx.stroke();
-
-        // Glowing Spearhead Blade
-        ctx.fillStyle = this.color;
-        ctx.shadowColor = this.color;
-        ctx.shadowBlur = 16;
-        ctx.beginPath();
-        ctx.moveTo(currentLen + 22, 0);
-        ctx.lineTo(currentLen - 6, -10);
-        ctx.lineTo(currentLen, 0);
-        ctx.lineTo(currentLen - 6, 10);
-        ctx.closePath();
-        ctx.fill();
-
-        // Slash Trail Arc
-        ctx.strokeStyle = '#ef4444';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(currentLen, 0, 18, -Math.PI * 0.4, Math.PI * 0.4);
-        ctx.stroke();
-
-        ctx.restore();
+        window.NanoAssets?.hooks?.slashes?.drawSpearThrust?.(ctx, this);
       }
     }
 
@@ -9890,23 +9809,7 @@
       }
 
       draw(ctx) {
-        ctx.save();
-        ctx.translate(this.x, this.y);
-        ctx.rotate(this.angle);
-        ctx.globalAlpha = this.alpha;
-
-        ctx.strokeStyle = this.color;
-        ctx.shadowColor = this.color;
-        ctx.shadowBlur = 18;
-
-        for (let offset of [-14, 0, 14]) {
-          ctx.beginPath();
-          ctx.lineWidth = 4;
-          ctx.arc(0, offset, this.radius, -Math.PI * 0.35, Math.PI * 0.35);
-          ctx.stroke();
-        }
-
-        ctx.restore();
+        window.NanoAssets?.hooks?.slashes?.drawClawSwipe?.(ctx, this);
       }
     }
 
@@ -9927,25 +9830,7 @@
       }
 
       draw(ctx) {
-        ctx.save();
-        ctx.translate(this.x, this.y);
-        ctx.rotate(this.angle);
-        ctx.globalAlpha = this.alpha;
-
-        ctx.strokeStyle = this.color;
-        ctx.shadowColor = this.color;
-        ctx.shadowBlur = 20;
-        ctx.lineWidth = 8;
-
-        ctx.beginPath();
-        ctx.arc(0, 0, this.radius, -Math.PI * 0.4, Math.PI * 0.4);
-        ctx.stroke();
-
-        ctx.strokeStyle = '#fff';
-        ctx.lineWidth = 3;
-        ctx.stroke();
-
-        ctx.restore();
+        window.NanoAssets?.hooks?.slashes?.drawSoulStrike?.(ctx, this);
       }
     }
 
@@ -9966,22 +9851,7 @@
       }
 
       draw(ctx) {
-        ctx.save();
-        ctx.translate(this.x, this.y);
-        ctx.globalAlpha = this.alpha;
-
-        ctx.beginPath();
-        ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(192, 132, 252, 0.25)';
-        ctx.fill();
-
-        ctx.strokeStyle = '#c084fc';
-        ctx.lineWidth = 4;
-        ctx.shadowColor = '#c084fc';
-        ctx.shadowBlur = 18;
-        ctx.stroke();
-
-        ctx.restore();
+        window.NanoAssets?.hooks?.elements?.drawGhostSoulAOE?.(ctx, this);
       }
     }
 
@@ -10000,20 +9870,7 @@
       }
 
       draw(ctx) {
-        ctx.save();
-        ctx.translate(this.x, this.y);
-        ctx.globalAlpha = this.alpha;
-
-        const pulse = Math.sin(this.life * 20) * 6;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 34 + pulse, 20 + pulse * 0.5, 0, 0, Math.PI * 2);
-        ctx.strokeStyle = this.color;
-        ctx.lineWidth = 3;
-        ctx.shadowColor = this.color;
-        ctx.shadowBlur = 16;
-        ctx.stroke();
-
-        ctx.restore();
+        window.NanoAssets?.hooks?.elements?.drawPortalSummon?.(ctx, this);
       }
     }
 
@@ -10047,15 +9904,7 @@
       }
 
       draw(ctx) {
-        ctx.save();
-        ctx.translate(this.x, this.y);
-        this.particles.forEach(p => {
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(217, 180, 130, ${p.alpha * 0.6})`;
-          ctx.fill();
-        });
-        ctx.restore();
+        window.NanoAssets?.hooks?.elements?.drawKnockdownDust?.(ctx, this);
       }
     }
 
@@ -10092,26 +9941,7 @@
       }
 
       draw(ctx) {
-        ctx.save();
-        ctx.translate(this.x, this.y);
-
-        const prog = 1 - (this.life / 0.65);
-        ctx.beginPath();
-        ctx.arc(0, -prog * 30, this.radius * (1 + prog * 0.8), 0, Math.PI * 2);
-        ctx.strokeStyle = this.color;
-        ctx.lineWidth = 2;
-        ctx.globalAlpha = Math.max(0, 1 - prog);
-        ctx.stroke();
-
-        this.sparks.forEach(s => {
-          ctx.beginPath();
-          ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
-          ctx.fillStyle = this.color;
-          ctx.globalAlpha = s.alpha;
-          ctx.fill();
-        });
-
-        ctx.restore();
+        window.NanoAssets?.hooks?.elements?.drawDeathSoul?.(ctx, this);
       }
     }
 
@@ -10141,44 +9971,7 @@
       }
 
       draw(ctx) {
-        ctx.save();
-        ctx.translate(this.x, this.y);
-        ctx.rotate(this.angle);
-        ctx.globalAlpha = this.alpha;
-
-        // Ground fracture lines
-        ctx.beginPath();
-        ctx.moveTo(-this.length * 0.4, 0);
-        ctx.lineTo(-this.length * 0.2, -12);
-        ctx.lineTo(0, 14);
-        ctx.lineTo(this.length * 0.2, -16);
-        ctx.lineTo(this.length * 0.45, 0);
-
-        ctx.strokeStyle = this.color;
-        ctx.lineWidth = 6;
-        ctx.shadowColor = this.color;
-        ctx.shadowBlur = 18;
-        ctx.stroke();
-
-        // Inner glowing core fissure
-        ctx.strokeStyle = '#fff';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-
-        // Debris fragments
-        ctx.fillStyle = '#2a1a38';
-        this.debris.forEach(d => {
-          ctx.save();
-          ctx.translate(d.dx, d.dy);
-          ctx.rotate(d.rot);
-          ctx.fillRect(-d.size/2, -d.size/2, d.size, d.size);
-          ctx.strokeStyle = this.color;
-          ctx.lineWidth = 1;
-          ctx.strokeRect(-d.size/2, -d.size/2, d.size, d.size);
-          ctx.restore();
-        });
-
-        ctx.restore();
+        window.NanoAssets?.hooks?.elements?.drawGroundFissure?.(ctx, this);
       }
     }
 
@@ -10216,23 +10009,7 @@
       }
 
       draw(ctx) {
-        ctx.save();
-        ctx.translate(this.x, this.y);
-        ctx.globalAlpha = this.alpha;
-        ctx.strokeStyle = this.color;
-        ctx.shadowColor = this.color;
-        ctx.shadowBlur = 12;
-
-        this.particles.forEach(p => {
-          ctx.lineWidth = p.thickness;
-          ctx.beginPath();
-          ctx.moveTo(p.x, p.y);
-          const mag = Math.hypot(p.vx, p.vy) || 1;
-          ctx.lineTo(p.x + (p.vx / mag) * p.len, p.y + (p.vy / mag) * p.len);
-          ctx.stroke();
-        });
-
-        ctx.restore();
+        window.NanoAssets?.hooks?.slashes?.drawRadialSparks?.(ctx, this);
       }
     }
 
@@ -10260,25 +10037,7 @@
       }
 
       draw(ctx) {
-        ctx.save();
-        ctx.translate(this.x, this.y);
-        ctx.globalAlpha = this.alpha;
-        ctx.strokeStyle = this.color;
-        ctx.shadowColor = this.color;
-        ctx.shadowBlur = 14;
-
-        this.lines.forEach(l => {
-          ctx.beginPath();
-          ctx.lineWidth = 2.5;
-          const prog = 1 - this.alpha;
-          const sx = Math.cos(l.ang) * (l.spd * prog);
-          const sy = Math.sin(l.ang) * (l.spd * prog);
-          ctx.moveTo(sx, sy);
-          ctx.lineTo(sx + Math.cos(l.ang) * l.len, sy + Math.sin(l.ang) * l.len);
-          ctx.stroke();
-        });
-
-        ctx.restore();
+        window.NanoAssets?.hooks?.slashes?.drawSlashSparks?.(ctx, this);
       }
     }
 
@@ -10329,15 +10088,9 @@
           // Draw real AI animated frame of Ruyi Jingu Bang
           ctx.drawImage(img, c * cellW, r * cellH, cellW, cellH, -drawW / 2, -drawH + 45, drawW, drawH);
 
-          // Divine glowing ground impact rings
-          if (progress > 0.35) {
-            ctx.beginPath();
-            ctx.arc(0, 0, visualRadius * (0.35 + (progress - 0.35) * 0.9), 0, Math.PI * 2);
-            ctx.strokeStyle = '#facc15';
-            ctx.lineWidth = 4 * this.alpha;
-            ctx.shadowColor = '#fff';
-            ctx.shadowBlur = 20;
-            ctx.stroke();
+          // Generated golden slam shockwave ring
+          if (progress > 0.25) {
+            window.NanoAssets?.hooks?.slashes?.drawSlamRing?.(ctx, { x: 0, y: 0, radius: visualRadius * 1.15, color: this.color, alpha: this.alpha }, (progress - 0.25) / 0.75);
           }
 
           ctx.restore();
@@ -10365,43 +10118,7 @@
       }
 
       draw(ctx) {
-        ctx.save();
-        ctx.translate(this.x, this.y);
-        ctx.rotate(this.angle);
-        ctx.globalAlpha = Math.max(0, this.alpha);
-
-        const arcSpan = this.isFullCircle ? Math.PI * 2 : Math.PI * 0.85;
-        const startAng = this.isFullCircle ? 0 : -arcSpan / 2;
-        const endAng = this.isFullCircle ? Math.PI * 2 : arcSpan / 2;
-
-        // Outer Blade Edge
-        ctx.beginPath();
-        ctx.arc(0, 0, this.radius, startAng, endAng);
-        ctx.strokeStyle = this.color;
-        ctx.lineWidth = 18;
-        ctx.shadowColor = this.color;
-        ctx.shadowBlur = 24;
-        ctx.stroke();
-
-        // Inner Sharp Razor Arc
-        ctx.beginPath();
-        ctx.arc(0, 0, this.radius - 4, startAng, endAng);
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 4;
-        ctx.stroke();
-
-        // Flowing energy crescent fill
-        if (!this.isFullCircle) {
-          ctx.beginPath();
-          ctx.arc(0, 0, this.radius, startAng, endAng);
-          ctx.arc(0, 0, this.radius * 0.45, endAng, startAng, true);
-          ctx.closePath();
-          ctx.fillStyle = this.color;
-          ctx.globalAlpha = Math.max(0, this.alpha * 0.25);
-          ctx.fill();
-        }
-
-        ctx.restore();
+        window.NanoAssets?.hooks?.slashes?.drawAttackSweep?.(ctx, this);
       }
     }
 
@@ -10422,20 +10139,7 @@
       }
 
       draw(ctx) {
-        ctx.save();
-        ctx.translate(this.x, this.y);
-        ctx.rotate(this.angle);
-
-        ctx.fillStyle = this.color;
-        ctx.globalAlpha = Math.max(0, this.alpha);
-        ctx.shadowColor = this.color;
-        ctx.shadowBlur = 24;
-
-        ctx.fillRect(0, -14, this.length, 28);
-        ctx.fillStyle = '#ef4444';
-        ctx.fillRect(0, -7, this.length, 14);
-
-        ctx.restore();
+        window.NanoAssets?.hooks?.slashes?.drawStaffBeam?.(ctx, this);
       }
     }
 
@@ -10455,16 +10159,7 @@
       }
 
       draw(ctx) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(this.x, this.y, this.currentRadius, 0, Math.PI * 2);
-        ctx.strokeStyle = this.color;
-        ctx.lineWidth = 4;
-        ctx.globalAlpha = Math.max(0, this.alpha);
-        ctx.shadowColor = this.color;
-        ctx.shadowBlur = 14;
-        ctx.stroke();
-        ctx.restore();
+        window.NanoAssets?.hooks?.elements?.drawShockwave?.(ctx, this);
       }
     }
 
@@ -10480,19 +10175,7 @@
       }
 
       draw(ctx) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.moveTo(this.x + (Math.random()*20 - 10), this.y - 400);
-        ctx.lineTo(this.x + (Math.random()*15 - 7), this.y - 200);
-        ctx.lineTo(this.x + (Math.random()*10 - 5), this.y - 100);
-        ctx.lineTo(this.x, this.y);
-        ctx.strokeStyle = '#facc15';
-        ctx.lineWidth = 6;
-        ctx.globalAlpha = Math.max(0, this.alpha);
-        ctx.shadowColor = '#fff';
-        ctx.shadowBlur = 16;
-        ctx.stroke();
-        ctx.restore();
+        window.NanoAssets?.hooks?.elements?.drawLightningStrike?.(ctx, this);
       }
     }
 
@@ -10509,15 +10192,7 @@
       }
 
       draw(ctx) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(this.x, this.y, this.radius * (1.2 - this.alpha*0.2), 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(239, 68, 68, ' + Math.max(0, this.alpha*0.6) + ')';
-        ctx.fill();
-        ctx.strokeStyle = '#f97316';
-        ctx.lineWidth = 4;
-        ctx.stroke();
-        ctx.restore();
+        window.NanoAssets?.hooks?.elements?.drawFireExplosion?.(ctx, this);
       }
     }
 
@@ -10536,16 +10211,7 @@
       }
 
       draw(ctx) {
-        ctx.save();
-        ctx.translate(this.x + Math.cos(this.angle)*this.dist, this.y + Math.sin(this.angle)*this.dist);
-        ctx.rotate(this.angle);
-        ctx.beginPath();
-        ctx.arc(0, 0, 45, -Math.PI*0.4, Math.PI*0.4);
-        ctx.strokeStyle = '#38bdf8';
-        ctx.lineWidth = 6;
-        ctx.globalAlpha = Math.max(0, this.alpha);
-        ctx.stroke();
-        ctx.restore();
+        window.NanoAssets?.hooks?.elements?.drawWaterWave?.(ctx, this);
       }
     }
 
@@ -10666,14 +10332,8 @@
           ctx.globalAlpha = Math.max(0, this.alpha);
           ctx.drawImage(img, c * cellW, r * cellH, cellW, cellH, -drawW / 2, -drawH / 2, drawW, drawH);
 
-          // Additional stylized luminous shockwave ring
-          ctx.beginPath();
-          ctx.arc(0, 0, visualRadius * (0.6 + progress * 0.45), 0, Math.PI * 2);
-          ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = 4 * this.alpha;
-          ctx.shadowColor = this.color;
-          ctx.shadowBlur = 24;
-          ctx.stroke();
+          // Generated whirlwind cleave shockwave ring
+          window.NanoAssets?.hooks?.slashes?.drawSlamRing?.(ctx, { x: 0, y: 0, radius: visualRadius * 1.15, color: this.color, alpha: this.alpha }, progress);
 
           ctx.restore();
         }
@@ -10851,30 +10511,7 @@
       }
 
       draw(ctx) {
-        if (this.alpha <= 0) return;
-        ctx.save();
-        ctx.translate(this.x, this.y);
-        ctx.rotate(this.angle);
-
-        // 4x Smaller, sleek weapon tip wind arc
-        const arcRadius = 40 + (1 - this.alpha) * 8;
-        ctx.beginPath();
-        ctx.arc(0, 0, arcRadius, -0.45, 0.45);
-        ctx.strokeStyle = this.color;
-        ctx.lineWidth = 3.5 * this.alpha;
-        ctx.lineCap = 'round';
-        ctx.globalAlpha = Math.max(0, this.alpha * 0.7);
-        ctx.shadowColor = this.color;
-        ctx.shadowBlur = 8;
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.arc(0, 0, arcRadius + 1, -0.35, 0.35);
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 1.5 * this.alpha;
-        ctx.stroke();
-
-        ctx.restore();
+        window.NanoAssets?.hooks?.slashes?.drawStaffMotionWave?.(ctx, this);
       }
     }
 
@@ -10906,15 +10543,7 @@
       }
 
       draw(ctx) {
-        if (this.alpha <= 0) return;
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(this.x, this.y, 4, 0, Math.PI * 2);
-        ctx.fillStyle = this.color;
-        ctx.shadowColor = '#fff';
-        ctx.shadowBlur = 12;
-        ctx.fill();
-        ctx.restore();
+        window.NanoAssets?.hooks?.elements?.drawHairTrail?.(ctx, this);
       }
     }
 
@@ -13192,6 +12821,7 @@
           }
           gameState.chamberCleared = true;
           sound.playGong();
+          window.NanoAssets?.hooks?.audio?.gateClear?.();
           setupExitGates();
         }
       } else {
@@ -13200,6 +12830,7 @@
           if (!anyAlive) {
             gameState.chamberCleared = true;
             sound.playGong();
+            window.NanoAssets?.hooks?.audio?.gateClear?.();
             setupExitGates();
           }
         }
@@ -15289,7 +14920,9 @@
           const combinedHp = livingBosses.reduce((sum, boss) => sum + Math.max(0, boss.hp), 0);
           const combinedMaxHp = livingBosses.reduce((sum, boss) => sum + boss.maxHp, 0);
           const bossPct = Math.max(0, combinedHp / Math.max(1, combinedMaxHp)) * 100;
-          document.getElementById('boss-bar-fill').style.width = `${bossPct}%`;
+          const _bossFillEl = document.getElementById('boss-bar-fill');
+          _bossFillEl.style.width = `${bossPct}%`;
+          if (typeof nanoGameplay !== 'undefined' && nanoGameplay?.updateBossBarTrail) nanoGameplay.updateBossBarTrail(_bossFillEl, bossPct);
         }
       }
     }
@@ -15426,9 +15059,13 @@
           // the generated contact pose. Whiffs never enter this branch because
           // only resolvePendingAttack's confirmed-hit feedback starts it.
           worldHitStopRemaining = Math.max(0, worldHitStopRemaining - dt);
+          nanoGameplay?.tickHitStop?.(dt);
         } else if (!isGameplayPaused()) {
+          window._nanoClock = (window._nanoClock || 0) + dt;
           journeyCombat.tick(dt);
           guardians.tick(dt);
+          nanoGameplay?.tick?.(dt);
+          window.NanoAssets?.hooks?.audio?.updateBiome?.(gameState.campaignBiome || 0, dt);
           player.update(dt);
 
           monkeyClones.forEach(c => c.update(dt));
@@ -15495,10 +15132,11 @@
           gameState.screenShake = Math.max(0, gameState.screenShake - dt * SCREEN_SHAKE_DECAY_PER_SECOND);
         }
 
+        const _camRecoil = (typeof nanoGameplay !== 'undefined' && nanoGameplay?.getCameraOffset) ? nanoGameplay.getCameraOffset() : { x: 0, y: 0 };
         // Align the camera to real backing pixels. Fractional nearest-neighbor
         // translations made the detailed floor shimmer and feel like movement lag.
-        const cameraOffsetX = Math.round((viewWidth / 2 - player.x + shakeX) * deviceScale) / deviceScale;
-        const cameraOffsetY = Math.round((viewHeight / 2 - player.y + shakeY) * deviceScale) / deviceScale;
+        const cameraOffsetX = Math.round((viewWidth / 2 - player.x + shakeX + _camRecoil.x) * deviceScale) / deviceScale;
+        const cameraOffsetY = Math.round((viewHeight / 2 - player.y + shakeY + _camRecoil.y) * deviceScale) / deviceScale;
         ctx.translate(cameraOffsetX, cameraOffsetY);
         // Preserve the central aim point, but show more dodging room on phones.
         const zoom = arenaZoom();
@@ -15526,8 +15164,11 @@
         const activeCampaignFloor = requestedCampaignFloor && requestedCampaignFloor.complete && requestedCampaignFloor.naturalWidth > 0
           ? requestedCampaignFloor : campaignFloor;
         const mountain = gameState.campaignRoute === 'journey' && gameState.campaignBiome === 0 && beastArt.floor();
+        const nanoBiome = !mountain && window.NanoAssets?.getBiomeImage?.(gameState.campaignBiome || 0);
         if (mountain) {
           ctx.drawImage(mountain, -halfW, -halfH, arenaW, arenaH);
+        } else if (nanoBiome) {
+          ctx.drawImage(nanoBiome, -halfW, -halfH, arenaW, arenaH);
         } else if (activeCampaignFloor && activeCampaignFloor.complete && activeCampaignFloor.naturalWidth > 0) {
           const cellSize = activeCampaignFloor.naturalWidth / 3;
           const atlasOffset = activeCampaignFloor === finalJourneyFloor ? 18 : (activeCampaignFloor === pilgrimageFloor ? 9 : 0);
@@ -15558,106 +15199,38 @@
         // Arena edge follows the chapter palette instead of forcing palace gold
         // onto forests, sea floors, mountains, and pilgrimage wilderness.
         const stageAccent = getCampaignStage(gameState.chamberIndex).accent;
-        ctx.strokeStyle = stageAccent;
-        ctx.lineWidth = 10;
-        ctx.strokeRect(-halfW, -halfH, arenaW, arenaH);
-
-        ctx.strokeStyle = stageAccent;
-        ctx.globalAlpha = 0.46;
-        ctx.lineWidth = 4;
-        ctx.strokeRect(-halfW + 16, -halfH + 16, arenaW - 32, arenaH - 32);
-        ctx.globalAlpha = 1;
-
-        // Corner Imperial Pillars
-        const cornerSize = 48;
-        const corners = [
-          [-halfW, -halfH], [halfW - cornerSize, -halfH],
-          [-halfW, halfH - cornerSize], [halfW - cornerSize, halfH - cornerSize]
-        ];
-        corners.forEach(([cx, cy]) => {
-          ctx.fillStyle = stageAccent;
-          ctx.fillRect(cx, cy, cornerSize, cornerSize);
-          ctx.strokeStyle = '#fef08a';
-          ctx.lineWidth = 3;
-          ctx.strokeRect(cx, cy, cornerSize, cornerSize);
-        });
+        if (window.NanoAssets?.hooks?.biomesB?.drawArenaFrame) {
+          window.NanoAssets.hooks.biomesB.drawArenaFrame(ctx, halfW, halfH, gameState.campaignBiome || 0, stageAccent);
+        }
 
         // 2. Draw Exit Gates. Keep the reward field visually neutral: the
         // former player-side arrow looked like it recommended one boon.
         if (gameState.chamberCleared) {
-          exitGates.forEach(gate => {
-            ctx.save();
-            ctx.translate(gate.x, gate.y);
-
-            const pulse = 1 + Math.sin(Date.now() * 0.006) * 0.08;
-            ctx.beginPath();
-            ctx.arc(0, 0, gate.radius * pulse, 0, Math.PI * 2);
-            ctx.fillStyle = 'rgba(230, 180, 80, 0.35)';
-            ctx.fill();
-            ctx.strokeStyle = '#facc15';
-            ctx.lineWidth = 5;
-            ctx.shadowColor = '#facc15';
-            ctx.shadowBlur = 20;
-            ctx.stroke();
-
-            const rewImg = loadedImages['reward_icons'];
-            if (rewImg && rewImg.complete && rewImg.naturalWidth > 0) {
-              let col = 0, row = 0;
-              if (gate.rewardType === 'peach') { col = 0; row = 0; }
-              else if (gate.rewardType === 'shop') { col = 1; row = 0; }
-              else if (gate.rewardType === 'heart') { col = 0; row = 1; }
-              else if (gate.rewardType === 'ashes') { col = 1; row = 1; }
-              else if (gate.rewardType === 'god') {
-                const isLuban = gate.godKey === 'luban';
-                const isBuddha = gate.godKey === 'buddha';
-                const godsImg = isLuban ? loadedImages['luban_avatar'] : (isBuddha ? loadedImages['buddha_colossal'] : loadedImages['all_10_gods']);
-                if (godsImg && godsImg.complete && godsImg.naturalWidth > 0) {
-                  if (isLuban) {
-                    ctx.drawImage(godsImg, 0, 128, 128, 128, -38, -38, 76, 76);
-                  } else if (isBuddha) {
-                    ctx.drawImage(godsImg, 0, 0, 256, 256, -38, -38, 76, 76);
-                  } else {
-                    const gGod = GODS[gate.godKey] || GODS['erlangshen'];
-                    const gCol = gGod.portraitCol !== undefined ? gGod.portraitCol : 0;
-                    const gRow = gGod.portraitRow !== undefined ? gGod.portraitRow : 0;
-                    const gW = godsImg.naturalWidth / 6;
-                    const gH = godsImg.naturalHeight / 2;
-                    ctx.drawImage(godsImg, gCol * gW, gRow * gH, gW, gH, -38, -38, 76, 76);
-                  }
-                }
-              }
-
-              if (gate.rewardType !== 'god' && gameState.language === 'en') {
-                const rewardGlyphs = { peach: '🍑', shop: '🏺', heart: '❤️', ashes: '✨' };
-                ctx.font = '42px "Segoe UI Emoji", sans-serif';
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.shadowColor = 'rgba(250,204,21,.75)';
-                ctx.shadowBlur = 9;
-                ctx.fillText(rewardGlyphs[gate.rewardType] || '✦', 0, 0);
-                ctx.textBaseline = 'alphabetic';
-              } else if (gate.rewardType !== 'god') {
-                const rW = rewImg.naturalWidth / 2;
-                const rH = rewImg.naturalHeight / 2;
-                ctx.drawImage(rewImg, col * rW, row * rH, rW, rH, -38, -38, 76, 76);
-              }
+          const worldFx = window.NanoAssets?.hooks?.world;
+          const drawGodPortrait = (gCtx, gate) => {
+            const isLuban = gate.godKey === 'luban';
+            const isBuddha = gate.godKey === 'buddha';
+            const godsImg = isLuban ? loadedImages['luban_avatar'] : (isBuddha ? loadedImages['buddha_colossal'] : loadedImages['all_10_gods']);
+            if (!godsImg || !godsImg.complete || !godsImg.naturalWidth) return;
+            if (isLuban) gCtx.drawImage(godsImg, 0, 128, 128, 128, -36, -36, 72, 72);
+            else if (isBuddha) gCtx.drawImage(godsImg, 0, 0, 256, 256, -36, -36, 72, 72);
+            else {
+              const gGod = GODS[gate.godKey] || GODS['erlangshen'];
+              const gCol = gGod.portraitCol !== undefined ? gGod.portraitCol : 0;
+              const gRow = gGod.portraitRow !== undefined ? gGod.portraitRow : 0;
+              const gW = godsImg.naturalWidth / 6, gH = godsImg.naturalHeight / 2;
+              gCtx.drawImage(godsImg, gCol * gW, gRow * gH, gW, gH, -36, -36, 72, 72);
             }
-
-            ctx.font = getCanvasFont(16, 700);
-            ctx.fillStyle = '#fff2a8';
-            ctx.textAlign = 'center';
-            ctx.shadowColor = '#000';
-            ctx.shadowBlur = 8;
-            const gateLabel = gameState.language === 'en' ? translateGameText(gate.label) : gate.label;
-            const labelParts = gateLabel.includes(' (') ? gateLabel.replace(' (', '\n(').split('\n') : [gateLabel];
-            labelParts.slice(0, 2).forEach((part, line) => {
-              ctx.fillText(part, 0, -gate.radius - 14 + line * 19, Math.max(120, Math.min(280, viewWidth * 0.42)));
-            });
-
-            ctx.restore();
+          };
+          exitGates.forEach(gate => {
+            const label = gameState.language === 'en' ? translateGameText(gate.label) : gate.label;
+            const gateWithLabel = { ...gate, label };
+            worldFx?.drawExitGate?.(ctx, gateWithLabel, window._nanoClock || 0, gameState.reducedMotion, drawGodPortrait);
           });
         }
 
+        window.NanoAssets?.hooks?.world?.drawArenaGlow?.(ctx, player, window._nanoClock || 0, gameState.reducedMotion, enemies);
+        nanoGameplay?.drawHeroMomentum?.(ctx, player);
         journeyCombat.aura(ctx);
         for (const e of enemies) if (e.intent) JourneyBeasts.warning(ctx,e);
 
@@ -15676,9 +15249,11 @@
         projectiles.forEach(p => p.draw(ctx));
         speechBubbles.forEach(sb => sb.draw(ctx));
         for (let i = 0; i < fxList.length; i++) if (!isGroundEffect(fxList[i])) fxList[i].draw(ctx);
+        nanoGameplay?.drawBursts?.(ctx);
         floatingTexts.forEach(ft => ft.draw(ctx));
 
         ctx.restore();
+        nanoGameplay?.drawScreenOverlay?.(ctx, viewWidth, viewHeight);
       } catch (err) {
         console.error("Game loop render error:", err);
       }
@@ -15704,6 +15279,20 @@
       refresh:updateHUD, chime:()=>sound.playJadeChime(),
       notice:(p,message,color)=>floatingTexts.push(new FloatingText(p.x,p.y-72,message,color,17))
     });
+    const nanoAudio = window.NanoAssets?.hooks?.audio?.install?.(sound, () => gameState) || null;
+    const nanoGameplay = window.NanoAssets?.hooks?.gameplay?.install?.({
+      Player, Enemy, FloatingText,
+      game: () => gameState,
+      player: () => player,
+      enemies: () => enemies,
+      paused: isGameplayPaused,
+      reducedMotion: () => gameState.reducedMotion,
+      inHitStop: () => worldHitStopRemaining > 0,
+      getCanvasFont,
+      spawnDust: (x, y) => fxList.push(new KnockdownDustFX(x, y)),
+      patchFloatingText: true,
+      patchEnemyTakeDamage: false
+    }) || null;
     journeyCombatReady = true;
     guardians.hud();
 

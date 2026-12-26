@@ -130,13 +130,13 @@
     const oldProjectileDraw=Projectile.prototype.draw;
     Projectile.prototype.draw=function(ctx){
       if(!this.alive)return;
-      ctx.save();ctx.strokeStyle=this.color;ctx.lineWidth=this.isEnemy?3:2;ctx.globalAlpha=.6;
-      if(!game().reducedMotion && this.journeyTrail?.length){ctx.beginPath();this.journeyTrail.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.lineTo(this.x,this.y);ctx.stroke();}
-      ctx.restore();
+      const projFx=root.NanoAssets?.hooks?.projectiles;
+      if(projFx){
+        if(!game().reducedMotion) projFx.drawTrail(ctx,this,false);
+        if(projFx.drawProjectile(ctx,this,clock,game().reducedMotion))return;
+      }
       if((this.foxfire || this.journeyHoming) && env.beastArt.projectile(ctx,this,game().reducedMotion))return;
       oldProjectileDraw.call(this,ctx);
-      ctx.save();ctx.translate(this.x,this.y);ctx.rotate(Math.atan2(this.vy,this.vx));ctx.strokeStyle=this.isEnemy?'#fff1f2':'#ffffff';ctx.lineWidth=2;
-      ctx.beginPath();ctx.moveTo(7,0);ctx.lineTo(-3,-4);ctx.lineTo(-1,0);ctx.lineTo(-3,4);ctx.closePath();ctx.stroke();ctx.restore();
     };
     function tick(dt){
       if(paused)return;clock+=dt;
@@ -176,17 +176,14 @@
     }
     function setPaused(value){if(paused!==!!value){paused=!!value;syncAudio();}}
     function atmosphere(ctx){
-      const b=game().campaignBiome||0,t=game().reducedMotion?0:clock,palettes=[['#84cc16','#d9f99d'],['#38bdf8','#cffafe'],['#f59e0b','#fef3c7'],['#c084fc','#ede9fe'],['#fb7185','#ffe4e6']],[color,light]=palettes[Math.floor(b/3)%palettes.length];
-      ctx.save();ctx.globalAlpha=.075;ctx.fillStyle=color;
-      for(let i=0;i<4;i++){const x=-1000+i*620+Math.sin(t*.08+i)*45;ctx.beginPath();ctx.moveTo(x,-900);ctx.lineTo(x+170,-900);ctx.lineTo(x+700,900);ctx.lineTo(x+270,900);ctx.closePath();ctx.fill();}
-      ctx.globalAlpha=.45;ctx.fillStyle=light;
-      for(let i=0;i<(game().reducedMotion?12:26);i++){const x=((i*389+Math.sin(i*17)*100+t*(7+b%5))%2400)-1200,y=((i*277+t*(b%3===1?-9:4)+18000)%1800)-900;ctx.beginPath();ctx.ellipse(x,y,2+(i%3),b%3===1?4:1.8,t*.1+i,0,Math.PI*2);ctx.fill();}
-      ctx.restore();
+      const worldFx=root.NanoAssets?.hooks?.world;
+      if(worldFx?.drawAtmosphere(ctx,game().campaignBiome||0,clock,game().reducedMotion))return;
     }
     function aura(ctx){
       const p=env.player();if(!p.isTransformed&&!p.isManifested)return;
-      const form=p.isTransformed?p.activeTransformationForm:'eye',colors={dragon:'#38bdf8',tiger:'#f59e0b',roc:'#fbbf24',ape:'#ea580c',tortoise:'#10b981',eye:'#93c5fd'},sides={dragon:3,tiger:3,roc:5,ape:4,tortoise:6,eye:8};
-      ctx.save();ctx.translate(p.x,p.y+8);ctx.scale(1,.44);ctx.rotate(game().reducedMotion?0:clock*.18);ctx.strokeStyle=colors[form];ctx.lineWidth=3;ctx.globalAlpha=.6;const n=sides[form]||6,r=form==='ape'?70:54;ctx.beginPath();for(let i=0;i<=n;i++){const a=i/n*Math.PI*2;i?ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r):ctx.moveTo(r,0);}ctx.stroke();ctx.beginPath();ctx.arc(0,0,r+7,0,Math.PI*2);ctx.stroke();ctx.restore();
+      const form=p.isTransformed?p.activeTransformationForm:'eye';
+      const formFx=root.NanoAssets?.hooks?.forms;
+      if(formFx?.drawAura(ctx,form,p.x,p.y+8,clock,game().reducedMotion))return;
     }
     const modal=document.createElement('div');modal.id='journey-combat-modal';modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');modal.setAttribute('aria-labelledby','journey-art-title');modal.hidden=true;document.body.append(modal);
     function render(){

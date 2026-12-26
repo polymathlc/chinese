@@ -1,10 +1,10 @@
 name: Wukong combat checks
 on:
   pull_request:
-    paths: ['app.js', 'journey/index.html', 'journey/combat-*.js', 'journey/combat-*.css', 'tools/journey-*.mjs', '.github/workflows/journey-combat.yml']
+    paths: ['app.js', 'journey/index.html', 'journey/combat-*.js', 'journey/combat-*.css', 'journey/nano-*.js', 'journey/nano-*.css', 'tools/journey-*.mjs', '.github/workflows/journey-combat.yml']
   push:
     branches: [main]
-    paths: ['app.js', 'journey/index.html', 'journey/combat-*.js', 'journey/combat-*.css', 'tools/journey-*.mjs', '.github/workflows/journey-combat.yml']
+    paths: ['app.js', 'journey/index.html', 'journey/combat-*.js', 'journey/combat-*.css', 'journey/nano-*.js', 'journey/nano-*.css', 'tools/journey-*.mjs', '.github/workflows/journey-combat.yml']
 permissions:
   contents: read
 jobs:
