@@ -1,0 +1,587 @@
+// Silhouettes, materials and equipment for both story routes.
+// Profiles own only appearance. The campaign supplies movement, timing and stats.
+const {sin,cos,PI,atan2,hypot,min,max}=Math;
+const tau=2*PI, sides=[-1,1], gold=0xd29a49,light=0xffdb80,ink=0x171928,
+  steel=0x536477,ivory=0xf4deb3,red=0xb63227,skin=0xe5a976,jade=0x168f83;
+const clamp=x=>min(1,max(0,x));
+const ease=x=>(x=clamp(x),x*x*(3-2*x));
+const profiles={
+  monkey_chief:['ape','club',0x674937,0x688050,0xc2ed74],
+  yuanshi:['sage','sceptre',ivory,0x553d87,0xd999ff],
+  dragon_king:['dragon','trident',0x328eab,0x193f6c,0x51ebff],
+  nezha:['child','rings',skin,0xc12643,0xff6748],
+  king_chiguo:['king','pipa',0x57999b,0x236a66,0x56ffcb],
+  king_zengzhang:['king','blade',0xbb5030,0x832e23,0xff843e],
+  king_guangmu:['king','serpent',0x819966,0x315152,0x49ff88],
+  king_duowen:['king','parasol',0x547aad,0x283875,0x7d99ff],
+  erlang:['general','spear',skin,0x274783,0x8cdfff],
+  buddha:['buddha','palm',0xe0a050,0xd47020,0xffce55],
+  zhubajie:['boar','rake',0xbd7e65,0x513944,0xffba4c],
+  shawujing:['monk','crescent',0x598597,0x244c6d,0x69dfff],
+  baigujing:['skull','bones',0xf4eddd,0x45385c,0xdcbcff],
+  spider_queen:['spider','web',0xc498bd,0x6f246c,0xff4acd],
+  bull_king:['bull','maul',0x442e2f,0x792221,0xff5027],
+  red_boy:['child','flame',skin,0xda4215,0xff9f26],
+  iron_fan:['royal','fan',skin,0x16664a,0x7aff9d],
+  nine_headed_beast:['hydra','fang',0x8b3244,0x532036,0xff566d],
+  yellow_brows:['monk','cymbals',0xd29445,0x95381f,0xffdd32],
+  giant_python:['python','fang',0xa33525,0x69252a,0xff6737],
+  sai_taisui:['lion','bells',0xc3824f,0x683988,0xcf70ff],
+  hundred_eyed:['sage','eyes',0xb88944,0x594428,0xffdc32],
+  azure_lion:['lion','sabre',0x238395,0x114e6a,0x57fbff],
+  white_elephant:['elephant','halberd',0xccccbc,0x365763,0xffe2ac],
+  golden_peng:['eagle','crescent',0xa86122,0x992c14,0xffbc3a],
+  white_deer:['deer','branch',0xf5e6c4,0x206753,0xa0ffab],
+  white_mouse:['mouse','needles',0xd5c4c0,0x9d415a,0xffe3ed],
+  leopard_king:['leopard','claws',0xb67a45,0x324558,0x93ceff],
+  yellow_lion:['lion','rake',0xde9934,0x723f20,0xffd057],
+  nine_spirit:['lion','nine',0xd1a057,0x753830,0xffda87],
+  rhino_cold:['rhino','ice',0x477894,0x214070,0x78eaff],
+  rhino_heat:['rhino','fire',0x87352a,0x671a15,0xff6428],
+  rhino_dust:['rhino','sand',0x977d57,0x53463a,0xffdf92],
+  jade_rabbit:['rabbit','pestle',0xe4ddec,0x6553a0,0xc8afff],
+  zhang_guifang:['general','trident',0xb67353,0x156065,0x5aebfb],
+  wen_zhong:['sage','whips',0xba7d52,0x743219,0xffc447],
+  yunxiao:['royal','dipper',skin,0xa05c38,0xffec94],
+  kong_xuan:['general','plumes',skin,0x315878,0xff76f9],
+  yuan_hong:['ape','pole',0xe2d7c5,0x8c293e,0xff6889],
+  // Hero and summon variants use the same joints with different proportions.
+  titan:['ape','fists',0x40303a,0xaf3516,0xff8226],
+  clone:['ape','pole',0x804527,0xb73518,0xffd15a],
+  tiger:['tiger','paws',0xe3dac8,0x45362d,0xffb642],
+  dragon:['dragon','tide',0x228caa,0x133364,0x5bfaff],
+  roc:['eagle','talons',0xffd17a,0xba5120,0xffe464],
+  tortoise:['turtle','shell',0x317d78,0x152952,0x54ffbb],
+  hound:['hound','paws',0x262b47,0x207c99,0x87efff],
+  phoenix:['eagle','talons',0xffb12f,0xd32c1f,0xff7840]
+};
+const aliases={boss_spider:'spider_queen',boss_baigu:'baigujing',boss_buddha:'buddha',
+  boss_tongbei:'yuan_hong',boss_erlang:'erlang',boss_jin_yin:'yellow_brows'};
+export function identity(e){
+  if(e.isHound)return 'hound';
+  return aliases[e.typeKey]||e.typeKey.replace(/^(campaign_|fengshen_)/,'');
+}
+
+// All models look along local +Z. Parts are specified in a roughly 100-unit bind pose.
+function face(k,m,kind=m.kind){
+  const {add:o,link:b}=k,{fur,cloth,fire,weapon:w,t,hit}=m;
+  const human=['king','sage','child','royal','general','buddha','monk','spider'].includes(kind);
+  const feline=['lion','leopard','tiger'].includes(kind),ape=kind==='ape',dragon=kind==='dragon';
+  const long=dragon||kind==='hound'||kind==='deer'||kind==='rhino';
+  const muzzle=long?21:16;
+  o('orb',fur,0,0,0,14,15,13);
+  if(!human&&kind!=='eagle'){
+    o('orb',ape?0xbd865a:fur,0,-4,10,10,8,long?14:9);
+    o('orb',kind==='boar'?0xe69c7f:ink,0,-3,muzzle+2,kind==='boar'?9:5,kind==='boar'?6:2.8,3);
+    o('orb',ink,0,-8-hit*2,14,7,1+hit*2,5);
+  }
+  if(human){
+    o('orb',kind==='buddha'?0x513126:ink,0,7,-3,15,11,14);
+    o('orb',fur,0,-2,13,1.8,3,1.8);
+    o('orb',0x633735,0,-7,11,4,.8,1);
+    if(['sage','monk','king'].includes(kind)){
+      const hair=kind==='sage'?ivory:ink;
+      for(let i=-3;i<=3;i++)b('leaf',hair,i*2.5,-7,10,i*1.8,-34+abs(i)*4,16+sin(t*3+i)*2,3,2);
+    }
+    if(kind==='royal'||kind==='child'||kind==='spider'){
+      o('orb',ink,0,1,-11,13,17,9);
+      for(const s of sides){
+        o('orb',ink,11*s,11,-6,8,8,8);
+        o('orb',gold,11*s,11,0,5,5,3);
+        o('lamp',fire,11*s,11,2,2.5,2.5,2);
+        if(kind!=='child')b('leaf',ink,s*11,6,-6,s*16,-39,-14+sin(t*4)*5,6);
+      }
+    }
+    if(kind==='buddha'){
+      for(let j=0;j<3;j++)for(let i=0;i<12;i++){
+        const a=i*tau/12+j*.2;
+        o('orb',0x292237,(14-j*2)*sin(a),6+j*4,(14-j*2)*cos(a)-1,3,3,3);
+      }
+      o('orb',0x292237,0,17,-2,7,6,7);
+    }else if(kind!=='child'&&kind!=='monk'){
+      o('club',gold,0,10,0,16,6,15);
+      for(let i=-2;i<=2;i++)b('leaf',i%2?cloth:gold,i*5,9,7,i*9,29-abs(i)*4,4,4,2);
+    }
+    if(kind==='general'||kind==='buddha'||w==='whips'){
+      o('orb',gold,0,6,12,3,5,1.6);o('lamp',fire,0,6,13,1.4,3,1);
+    }
+  }
+  if(kind==='eagle'){
+    b('spike',gold,0,-2,9,0,-6,28,8);
+    b('spike',gold,0,-5,25,0,-13,26,3);
+    for(let j=-2;j<=2;j++)b('leaf',j%2?gold:cloth,j*4,10,0,j*6,23-abs(j)*3,-23,4,2);
+  }
+  if(kind==='rhino'){
+    b('spike',ivory,0,1,18,0,19,32,6);
+    b('spike',gold,0,2,10,0,12,16,4);
+  }
+  if(kind==='elephant'){
+    let x=0,y=-2,z=13;
+    for(let i=0;i<10;i++){
+      const X=x+sin(i*.44+t*2)*1.8,Y=y-4*cos(i*.21+hit),Z=z+3*sin(i*.25+hit);
+      b('club',fur,x,y,z,X,Y,Z,7-i*.42);x=X;y=Y;z=Z;
+    }
+  }
+  if(kind==='lion'){
+    for(let i=0;i<20;i++){
+      const a=i*tau/20;
+      b('leaf',i%2?fur:cloth,10*cos(a),10*sin(a),0,28*cos(a),28*sin(a)-5,-5,6,5);
+    }
+  }
+  for(const s of sides){
+    const ex=human?5:7;
+    o('orb',ink,s*ex,1,11.7,4,2.8,2,0,0,s*.25);
+    o('lamp',fire,s*ex,1,13.2,2.1,human?1:1.55,1.2,0,0,s*.27);
+    o('orb',w==='cymbals'?light:ink,s*ex,4,12,5.8,1.4,1.4,0,0,s*.31);
+    if(kind==='skull'){
+      o('orb',ink,0,-2,19,3,3,2);
+      for(let i=0;i<4;i++)o('box',ivory,s*(1+i*1.8),-8,18, .8,2,1);
+    }
+    if(kind==='boar')o('orb',ink,s*3,-3,21,1.4,2,1);
+    if(ape||kind==='mouse'||kind==='elephant'||feline){
+      const r=kind==='elephant'?14:kind==='mouse'?9:5;
+      o('orb',fur,s*14,feline||kind==='mouse'?10:0,0,r,r*1.2,r*.56);
+      o('orb',cloth,s*15,feline||kind==='mouse'?10:0,3,r*.6,r*.73,2);
+    }
+    if(['hound','rhino','deer','boar'].includes(kind))b('leaf',fur,s*9,7,1,s*20,18,-5,6,3);
+    if(kind==='rabbit'){
+      const x=s*(13+sin(t*3+s)*3);
+      b('leaf',fur,s*6,9,0,x,48,-6,6,4);
+      b('leaf',0xc283a9,s*6,12,3,x,44,-3,3.4,2);
+    }
+    if(dragon||kind==='deer'){
+      b('club',gold,s*8,8,0,s*16,20,-6,2.8);
+      for(let j=0;j<3;j++)b('spike',gold,s*(13+j*2),17+j*2,-5,s*(10+j*8),30+j*2,-15+j*5,2.4);
+      if(dragon){
+        b('leaf',cloth,s*11,4,5,s*24,7,-18,7,4);
+        b('club',light,s*6,-5,22,s*22,-1,24,1);
+        b('spike',light,s*22,-1,24,s*34,-12+sin(t*4)*4,15,1.1);
+      }
+    }
+    if(kind==='bull'){
+      b('club',ivory,s*10,6,0,s*26,11,1,6);
+      b('spike',ivory,s*26,11,1,s*32,29,4,4.8);
+      o('hoop',gold,0,-8,21,4,4,1);
+    }
+    if(kind==='elephant'||kind==='boar'||feline||ape||dragon){
+      const tusk=kind==='elephant';
+      b('spike',ivory,s*7,-7,15,s*(tusk?16:8),tusk?-12:kind==='boar'?1:-13,tusk?38:19,tusk?4:2);
+    }
+    if(feline)for(let i=0;i<3;i++)b('spike',ink,s*12,9-i*4,7,s*6,7-i*4,13,1.7);
+    if(kind==='leopard')for(let j=0;j<5;j++)o('orb',ink,s*(4+j%2*4),13-j,6+j,1.8,1.3,1.3);
+    if(!['tiger','hound','eagle'].includes(kind))o('hoop',gold,s*14,-5,5,3,4,1);
+  }
+  if(!human&&kind!=='eagle'){
+    o('club',gold,0,9,0,12,3,12);
+    o('lamp',fire,0,10,11,3,4,2);
+  }
+}
+const abs=Math.abs;
+
+function wings(k,m,spread=1){
+  const {link:b,add:o}=k;
+  for(const s of sides){
+    const flap=sin(m.t*5)*.36+m.wind*.6-m.hit*.5;
+    k.push(s*10,0,0,0,s*.15,s*flap,spread);
+    b('orb',m.cloth,0,0,0,s*47,17,-10,10,9);
+    for(let i=0;i<12;i++){
+      const x=20+i*2.7;
+      const X=28+i*6.6,Y=-9+i*2.8,Z=-59+i*3+5*sin(m.t*5-i*.23);
+      b('leaf',i%3?m.fur:gold,s*x,11,-10,s*X,Y,Z,6,3);
+      b('leaf',i%2?m.cloth:gold,s*(x-9),8,-5,s*X*.75,Y+5,Z*.72,5,4);
+      o('orb',light,s*x,16,-12,2.5,2,2);
+    }
+    k.pop();
+  }
+}
+
+function weapon(k,m,s){
+  const {add:o,link:b}=k,{weapon:w,fire,cloth,t}=m;
+  if(w==='fists'||w==='web'||w==='nine'||w==='eyes'||w==='plumes')return;
+  if(w==='cymbals'){
+    o('orb',gold,0,0,5,18,18,3);o('orb',light,0,0,8,6,6,4);return;
+  }
+  if(w==='claws'||w==='needles'){
+    for(let i=-1;i<=1;i++)b('spike',w==='claws'?ivory:light,3*i,2,1,6*i,12,27,1.8);
+    return;
+  }
+  if(s<0){
+    if(w==='rings')o('hoop',light,0,2,1,16,16,1);
+    if(w!=='whips')return;
+  }
+  if(w==='dipper'||w==='bells'){
+    for(let i=0;i<(w==='bells'?3:1);i++){
+      const x=w==='bells'?(i-1)*12:0,r=w==='bells'?6:14;
+      o('club',gold,x,13,0,r,12,r,w==='bells'?0:PI);
+      o('lamp',fire,x,7,0,r*.7,3,r*.7);
+    }
+    return;
+  }
+  if(w==='pipa'){
+    o('orb',jade,0,6,0,13,18,5);
+    o('orb',ivory,0,6,3,11,15,3);
+    o('box',gold,0,30,1,3,17,2);
+    for(let i=-2;i<=2;i++)o('box',ink,i,18,6,.26,21,.4);
+    return;
+  }
+  if(w==='serpent'||w==='whips'){
+    let x=0,z=0;
+    for(let j=0;j<13;j++){
+      const X=s*sin(j*.66+t*4)*j*.8,Z=cos(t*3+j*.34)*j;
+      b('club',j%2?gold:cloth,x,j*4,z,X,j*4+4,Z,w==='serpent'?4:2.7);
+      x=X;z=Z;
+    }
+    o('rock',fire,x,53,z,5,6,5);
+    return;
+  }
+  const staff=['rake','crescent','maul','pole','trident','spear','rings','flame','halberd','branch','club'].includes(w);
+  o('club',ink,0,staff?0:11,0,2.1,staff?103:50,2.1);
+  for(const y of [7,28,34,staff?-49:-12])o('club',gold,0,y,0,2.8,4,2.8);
+  switch(w){
+    case 'pestle':
+      o('club',0xbdf6d0,0,34,0,8,22,8);
+      for(const y of [23,43])o('club',gold,0,y,0,9,4,9);
+      break;
+    case 'palm':break;
+    case 'parasol':
+      o('spike',cloth,0,42,0,32,19,32);
+      for(let j=0;j<12;j++){
+        const a=j*tau/12,x=cos(a)*30,z=sin(a)*30;
+        b('club',gold,x,33,z,0,52,0,1);
+        o('leaf',red,x,27,z,1,7,1);
+      }break;
+    case 'fan':
+      for(let j=-6;j<=6;j++){
+        const a=j*.102;
+        b('leaf',j%2?jade:0x51a450,0,7,0,55*sin(a),58*cos(a),-4,4,1.8);
+        b('spike',light,0,8,2,55*sin(a),58*cos(a),-2,.8);
+      }break;
+    case 'rake':
+      o('box',steel,0,50,0,18,3,2);
+      for(let j=-4;j<=4;j++)b('spike',ivory,4*j,51,0,4*j,61,6,2);
+      break;
+    case 'crescent':
+      for(let i=-5;i<=5;i++)o('orb',light,3*i,50+i*i*.38,0,3.4,4,2);
+      break;
+    case 'maul':case 'club':
+      o('club',steel,0,35,0,8,35,8);
+      for(let i=0;i<4;i++)o('club',gold,0,22+9*i,0,9,3,9);
+      break;
+    case 'spear':case 'trident':case 'flame':case 'rings':case 'halberd':
+      for(let i=-1;i<=1;i++){
+        const dx=w==='halberd'?13:7;
+        b('leaf',i===0?ivory:gold,0,37,0,i*dx,i===0?72:59,0,3,1.8);
+      }
+      o('leaf',red,0,31,0,4,12,4);break;
+    case 'blade':case 'sabre':case 'ice':case 'fire':case 'sand':
+      o('box',gold,0,9,0,11,2,3);
+      b('leaf',steel,0,8,0,0,64,0,6,2);
+      b('spike',fire,0,9,2,0,64,1,1.7);break;
+    case 'branch':
+      for(let j=-2;j<=2;j++)b('spike',gold,0,31,0,9*j,54-4*abs(j),0,2.5);
+      break;
+    case 'pole':
+      o('club',gold,0,46,0,3,12,3);break;
+    default:
+      o('hoop',gold,0,41,0,12,12,1);
+      o('lamp',fire,0,41,0,5,7,5);
+      if(w==='bones')for(let i=-1;i<=1;i++)o('rock',ivory,i*8,33,0,5,6,4);
+  }
+}
+
+function warrior(k,m){
+  const {add:o,link:b}=k,{kind,weapon:w,cloth,fur,fire,t,walk,pace,wind,hit,down,turn}=m;
+  const titan=w==='fists',spider=kind==='spider',beast=['bull','ape','lion','boar','rhino','elephant'].includes(kind);
+  const robe=['royal','sage','skull','mouse','rabbit','monk'].includes(kind);
+  const broad=titan?1.44:beast?1.16:robe?.86:1;
+  const hip=40+3*abs(walk)-7*wind-4*hit-22*down;
+  if(spider){
+    o('orb',ink,0,34,-24,25,23,31);
+    for(let i=0;i<4;i++)for(const s of sides){
+      const lift=max(0,s*(i%2?walk:-walk))*12;
+      const x=(42+(i%3)*5)*s,z=(i-1.5)*24;
+      b('club',cloth,11*s,37,-8,x,47+lift,z,5.5);
+      o('rock',gold,x,47+lift,z,6,6,6);
+      b('spike',ink,x,47+lift,z,x*1.48,lift,z*1.3+s*walk*12,6);
+      o('lamp',fire,s*(i*3+2),49,-32+i*6,2,3,3);
+    }
+  }else for(const s of sides){
+    const phase=m.phase+(s>0?0:PI),step=walk*s;
+    const rise=max(0,cos(phase))*pace*14;
+    const foot=step*16+hit*s*9;
+    const knee=step*9+6+rise+down*15;
+    b('club',cloth,s*8,hip+1,0,s*11,hip*.55+rise*.7,knee,8);
+    b('club',ink,s*11,hip*.55+rise*.7,knee,s*12,5+rise,foot,6);
+    o('rock',gold,s*11,hip*.55+rise*.7,knee,7,6,7);
+    o('orb',ink,s*12,5+rise,foot+3,7,5,11);
+    o('club',gold,s*12,6+rise,foot+4,7,2,10);
+    if(w==='rings'||w==='flame'){
+      o('hoop',fire,s*12,rise,foot+5,11,11,1,0,PI/2);
+      b('leaf',red,s*12,rise,foot,s*12,rise+9,foot-29,4);
+    }
+  }
+  if(robe){
+    o('club',cloth,0,hip-10,-2,21,38,20);
+    o('club',gold,0,hip-27,-2,21,2,20);
+  }
+  // Lead with the hips and shoulder. The head counter-rotates to track the target.
+  k.push(0,hip,0,.12*pace-.23*wind+.32*hit+.62*down,turn-.15*walk,.035*walk);
+  o('orb',cloth,0,16,0,19*broad,23,14*broad);
+  for(let i=0;i<4;i++){
+    const r=(17+i*1.2)*broad;
+    o('club',i===3?cloth:ink,0,8+i*5,0,r,6,r*.76);
+    o('club',gold,0,5+i*5,0,r,1.4,r*.76);
+  }
+  o('club',cloth,0,0,0,18*broad,7,15*broad);
+  for(let j=0;j<12;j++){
+    const a=j*PI/6;
+    o('leaf',j%2?cloth:steel,sin(a)*17*broad,-6,cos(a)*14*broad,5,12,2,-.36,a);
+    o('orb',gold,sin(a)*18*broad,-1,cos(a)*15*broad,1.4,2,1.4);
+  }
+  for(const s of sides){
+    for(let j=0;j<3;j++)o('leaf',j%2?gold:cloth,s*(19+j)*broad,31-j*4,0,12,5,15,0,0,s*.28);
+    if(beast||kind==='king')for(let j=0;j<3;j++)
+      b('spike',ivory,s*(18+3*j)*broad,30,j*3,s*(22+5*j)*broad,46-4*j,3*j,3);
+    // Cloth strips trail the shoulder with independent phase and velocity.
+    for(let j=0;j<3;j++){
+      const x=s*(10+j*3),z=-13-j*6;
+      b('leaf',j===1?red:cloth,x,30,z,x+s*(7+3*j)+5*sin(t*3+j),-17-j*5,z-10-17*pace+6*cos(t*4+j),7,2.3);
+    }
+  }
+  o('orb',gold,0,20,14*broad,9,9,4);
+  o('orb',ink,0,20,17*broad,7,7,3);
+  o('lamp',fire,0,20,19*broad,4,4,2);
+  if(kind==='monk')for(let j=0;j<9;j++)o('orb',w==='cymbals'?gold:ivory,(j-4)*4,20+(j-4)**2*.6,17-abs(j-4),3.2,3.2,3.2);
+  if(w==='plumes'||w==='eyes'||w==='nine'||w==='ice'||w==='fire'||w==='sand'){
+    const n=w==='nine'?8:w==='plumes'?15:w==='eyes'?19:7;
+    for(let j=0;j<n;j++){
+      const a=(j/(n-1)-.5)*PI*1.3;
+      const x=sin(a),y=cos(a),r=55+sin(t*3+j)*3+wind*10;
+      const tint=w==='plumes'?[0x32c290,0xd54c48,0xf1cb5a,0x5fb0eb,0xc64fe6][j%5]:fire;
+      if(w==='nine'){
+        b('club',cloth,9*x,31,-9,r*x,44+y*r,-6,6);
+        k.push(r*x,44+y*r,-6,-.18,x*.42,0,.53);
+        face(k,m,'lion');k.pop();
+      }else{
+        b(w==='ice'?'spike':'leaf',w==='sand'?gold:cloth,x*7,26,-15,x*r,36+r*y,-25,6,3);
+        o('orb',gold,x*r*.86,36+r*y*.86,-20,5,5,4);
+        o('lamp',tint,x*r*.86,36+r*y*.86,-17,3,4,3);
+        if(w==='eyes')o('orb',ink,x*r*.86,36+r*y*.86,-14,1.2,2,1);
+      }
+    }
+  }
+  if(w==='pestle'||w==='sceptre'||w==='dipper'){
+    o('hoop',fire,0,53,-19,39,39,1);
+    for(let i=0;i<12;i++){
+      const a=i*PI/6+t*.38;
+      o('rock',gold,42*cos(a),53+42*sin(a),-18,2,2,2,0,0,a);
+    }
+  }
+  if(kind==='eagle'){k.push(0,32,-10);wings(k,m,.85);k.pop()}
+  if(kind==='ape'){
+    for(let j=0;j<12;j++)o('orb',fur,-5-j*2,-8+sin(j*.5)*7,-13-j*2.3,3.5,3.5,3.5);
+  }
+  k.push(0,46+sin(t*3),3,-.21-.45*turn*turn+down*.45,-turn*.7,.04*sin(t*3),kind==='child'?1.18:1);
+  face(k,m);
+  k.pop();
+  for(const s of sides){
+    const active=s===1||titan||m.area||w==='cymbals'||w==='whips';
+    const drive=active?hit:0,pull=active?wind:0;
+    const x=s*21*broad,elbow=x+s*(6+pull*10);
+    const ey=13+pull*15+drive*12,ez=5-pull*10+drive*17-s*walk*7;
+    const hx=x+s*(6+pull*3-drive*10),hy=8+pull*35+drive*10, hz=16+drive*26-s*walk*10;
+    const r=titan?13:beast?8:6;
+    b('club',cloth,x,28,0,elbow,ey,ez,r);
+    o('orb',cloth,elbow,ey,ez,r,r,r);
+    b('club',steel,elbow,ey,ez,hx,hy,hz,r*1.1);
+    o('rock',gold,hx,hy+1,hz-3,r*1.2,r*1.2,r*1.2);
+    o('orb',fur,hx,hy,hz+2,r,r,r);
+    if(titan)for(let j=-2;j<=2;j++)o('rock',ink,hx+j*5,hy,hz+12,3,6,5);
+    const angle=.14-.85*pull+drive*(m.area?2.04:1.33);
+    k.push(hx,hy,hz+4,angle,0,-.17*s+.39*drive*s);
+    weapon(k,m,s);k.pop();
+  }
+  k.pop();
+}
+
+function buddha(k,m){
+  const {add:o,link:b}=k;
+  for(let i=0;i<24;i++){
+    const a=i*tau/24;
+    o('leaf',i%2?gold:0xc05d48,36*cos(a),7,36*sin(a),7,15,5,.9,PI/2-a);
+    b('spike',light,37*cos(a),71+37*sin(a),-25,52*cos(a),71+52*sin(a),-25,3);
+  }
+  for(const r of [34,41])o('hoop',m.fire,0,71,-26,r,r,1);
+  o('orb',m.cloth,0,45,0,28,33,22);
+  for(const s of sides){
+    o('orb',gold,s*13,21,9,27,13,19,0,s*.5);
+    b('orb',gold,21*s,58,0,s*29,35,13,10);
+    const y=s===1?51+m.wind*21-m.hit*11:30;
+    b('club',m.fur,s*29,35,13,s*18,y,29,7);
+    o('orb',m.fur,s*18,y,29,8,8,5);
+    for(let i=-2;i<=2;i++)o('orb',light,s*18+3*i,y+8,29,1.7,7-abs(i),2);
+    b('leaf',red,s*20,58,13,0,28,24,8,3);
+  }
+  k.push(0,82,0,-.14+.3*m.down,0,0,1.32);face(k,m);k.pop();
+}
+
+function serpent(k,m){
+  const {add:o,link:b}=k, hydra=m.kind==='hydra',dragon=m.kind==='dragon';
+  const n=hydra?9:1;
+  const count=hydra?9:22;
+  for(let j=0;j<n;j++){
+    let x=0,y=hydra?21:12,z=0;
+    const a=(j-4)*.44;
+    for(let i=0;i<=count;i++){
+      const u=i/count,w=sin(u*5+m.t*3+j),r=hydra?7:dragon?5+u*8:13;
+      let X,Y,Z;
+      if(hydra){
+        X=sin(a)*u*57+5*w;Y=22+u*(26+42*cos(a)+m.wind*12);Z=u*(j===4?37:-14+abs(j-4)*6)+m.hit*19;
+      }else if(dragon){
+        X=sin(u*7+m.t*4)*22*(1-u);Y=27+u*32+10*w+m.wind*18*u;Z=-90+u*(133+24*m.hit);
+      }else{
+        X=cos(u*9)*38*(1-u**4)+w*4;Y=11+u**2*67+m.wind*18*u;Z=sin(u*9)*38+u**6*(19+m.hit*34);
+      }
+      if(i)b('club',m.fur,x,y,z,X,Y,Z,r);
+      o('orb',m.fur,X,Y,Z,r,r,r);
+      if(i%2===0){
+        o('orb',m.cloth,X,Y+r*.6,Z,r*.81,r*.53,r*.9);
+        b('spike',gold,X,Y+r*.6,Z,X,Y+r*1.62,Z-r*.65,3);
+      }
+      if(dragon&&(i===9||i===17))for(const s of sides){
+        b('club',m.fur,X,Y,Z,X+s*24,Y-17,Z+10,5);
+        for(let l=-1;l<=1;l++)b('spike',ivory,X+s*24,Y-17,Z+10,X+s*27+l*4,Y-20,Z+20,2);
+      }
+      x=X;y=Y;z=Z;
+    }
+    k.push(x,y,z,m.hit*.3-.23,hydra?a*.48:0,0,hydra?.69:1.16);
+    face(k,m,dragon?'dragon':'python');k.pop();
+  }
+  if(hydra)o('orb',m.cloth,0,23,0,34,20,28);
+}
+
+function beast(k,m){
+  const {add:o,link:b}=k,{kind,cloth,fur,fire,hit,wind,pace,phase,t}=m;
+  const turtle=kind==='turtle', dog=kind==='hound', bird=kind==='eagle';
+  if(bird){
+    o('orb',fur,0,45,0,18,17,37,-.18);
+    k.push(0,55,25,-.13+hit*.41);face(k,m);k.pop();
+    k.push(0,52,0);wings(k,m);k.pop();
+    for(let j=-3;j<=3;j++)b('leaf',j%2?gold:cloth,j*2,43,-18,j*8,42+sin(t*5+j)*6,-76+abs(j)*6,7,3);
+    for(const s of sides){
+      b('club',gold,s*9,41,4,s*12,23,15+hit*18,4);
+      for(let i=-1;i<=1;i++)b('spike',ink,s*12,23,15+hit*18,s*12+i*4,17,24+hit*18,2);
+    }
+    return;
+  }
+  o('orb',fur,0,31,0,turtle?34:17,17,36);
+  if(turtle){
+    o('orb',cloth,0,38,0,39,27,42);
+    o('club',gold,0,36,0,41,4,45);
+    for(let j=-2;j<=2;j++)for(let l=-2;l<=2;l++){
+      const d=j*j+l*l;if(d>5)continue;
+      const h=64-d*2.85;
+      o('rock',jade,14*j,h,14*l,8,5,9);
+      o('rock',cloth,14*j,h+2,14*l,7,5,7);
+    }
+    o('hoop',fire,0,72,0,14,14,1,-PI/2);
+    for(let i=0;i<10;i++)o('orb',fur,26*cos(i*.6+t),49+2*i,26*sin(i*.6+t),8,7,8);
+    o('rock',jade,26*cos(6+t),71,26*sin(6+t),10,9,10);
+  }else{
+    for(let i=0;i<11;i++){
+      const u=i/10;
+      o('orb',i%2?fur:ink,sin(t*4-u)*u*11,34+u*u*27,-31-u*29,4,5,5);
+    }
+    if(!dog)for(let j=-3;j<=3;j++)o('orb',ink,0,39,j*6,15-abs(j),10-abs(j),1.8,0,.12*j);
+    o('club',gold,0,36,23,19,5,18,1.18);
+  }
+  k.push(0,turtle?29:43,32+hit*14,-.25+.38*hit,0,0,turtle?.84:1.1);
+  face(k,m);k.pop();
+  for(const s of sides)for(const front of sides){
+    const stride=phase+(front*s===1?PI:0);
+    const x=s*(turtle?26:12),y=6+max(0,cos(stride))*pace*14+(front>0?wind*19:0);
+    const z=front*21+sin(stride)*pace*14+(front>0?hit*24:0);
+    const knee=front*16+sin(stride)*pace*7;
+    b('club',fur,x,33,front*19,x,17+y*.5,knee,8);
+    b('club',cloth,x,17+y*.5,knee,x,y,z,6);
+    o('orb',fur,x,y,z,8,6,10);
+    for(let j=-1;j<=1;j++)b('spike',ivory,x+j*4,y,z+4,x+j*4,y-2,z+14,1.8);
+  }
+}
+
+// A clock per actor keeps gait tied to travel and stops it during hit-stop,
+// quizzes, dialogue and reward choices. Animation never writes simulation state.
+const motion=new WeakMap();
+export function drawMyth(k,id,e,player,time,dt,aim,reduced){
+  const [kind,weapon,fur,cloth,fire]=profiles[id];
+  const hero=e===player,clone=id==='clone',hound=id==='hound';
+  const form=hero&&id!=='erlang',t=reduced?0:time;
+  const moving=clone?e.state==='run':hypot(e.vx,e.vy)>8;
+  const attacking=clone?e.state==='attack':e.isAttacking;
+  const cast=hero&&e.isCastingSpell, special=hero&&e.isSpecialActive;
+  const action=attacking?e.campaignAction:null;
+  const area=action==='aoe'||cast;
+  const progress=attacking?clamp(1-e.attackDuration/e.attackMaxDuration):
+    cast?clamp(1-e.castSpellDuration/e.castSpellMaxDuration):special?clamp(1-e.specialDuration/e.specialMaxDuration):0;
+  // The hound's leap reaches the target later than its normal bite.
+  let contact=.55;
+  if(hero){
+    if(attacking)contact=e.activeAttackContactAt||.5;
+    else if(cast)contact=.18;
+    else if(special)contact=form?.20:e.specialMaxDuration===.46?.38:.48;
+  }else if(hound)contact=e.state==='hound_empowered_slam'?.72:.58;
+  else if(action==='aoe')contact=e.isBuddhaBoss?.99:.72;
+  else if(action==='mobility')contact=.84;
+  const wind=ease(progress/(contact*.68))*(1-ease((progress/contact-.68)/.32));
+  const hit=ease((progress/contact-.7)/.3)*(1-ease((progress-contact)/(1-contact)));
+  const dash=e.isDashing?clamp(1-e.dashDuration/e.dashMaxDuration):0;
+  const target=clone?e.targetEnemy:hound?e.attackTarget:player;
+  let a=hero?aim:target?atan2(target.y-e.y,target.x-e.x):0;
+  if((hero||hound)&&moving)a=atan2(e.vy,e.vx);
+  if((attacking||cast||special)&&!clone&&!e.isBuddhaBoss)a=e.attackAngle;
+  if(cast&&e.castActive?.kind==='erlang_judgment')a=atan2(e.castActive.y-e.y,e.castActive.x-e.x);
+  if(dash)a=atan2(e.dashTargetY-e.dashStartY,e.dashTargetX-e.dashStartX);
+  let state=motion.get(e);
+  if(!state||state.id!==id||time-state.last>.2){
+    state={id,x:e.x,y:e.y,yaw:PI/2-a,phase:0,pace:0,down:0,last:time,born:time};
+    motion.set(e,state);
+  }
+  const dist=hypot(e.x-state.x,e.y-state.y);
+  if(dt){
+    const delta=PI/2-a-state.yaw;
+    state.yaw+=atan2(sin(delta),cos(delta))*(1-Math.exp(-dt*(attacking?26:11)));
+    state.pace+=((moving&&!dash&&!e.isSubdued?1:0)-state.pace)*(1-Math.exp(-dt*16));
+    state.phase+=min(dist,dt*360)*.047;
+    state.down+=((e.isSubdued||e.isKnockedDown?1:0)-state.down)*(1-Math.exp(-dt*10));
+    state.x=e.x;state.y=e.y;state.last=time;
+  }
+  if(e.isSubdued&&!dt)state.down=1;
+  const {phase,down,pace}=state,walk=sin(phase)*pace;
+  const turn=(wind*.68-hit*.84)*(e.currentCombo===1?-1:1);
+  const appear=form&&!reduced?ease((time-state.born)/.24):1;
+  const size=clone?.79*clamp(e.duration/.4):hound?.82:hero?(id==='titan'?1.77:id==='erlang'?(e.isManifested?1.79:1.36):1.34):
+    id==='buddha'?2.14:min(1.94,e.radius/38);
+  const flying=e.campaignBossProfile?.mobility==='fly'||id==='roc'||id==='dragon';
+  const hover=flying?(14+6*sin(t*4))*(1-down):0;
+  const lift=(e.mobilityLift||e.houndVisualLift||0)+hover+sin(dash*PI)*36;
+  const duck=area?hit*5:0;
+  const f=k.frame;
+  f.position.set(e.x,lift+duck+wind*(form?12:3),e.y);
+  f.rotation.set(.09*hit-.09*wind-.13*clamp(e.hurtTimer||0),state.yaw,walk*.034,'YXZ');
+  const vanish=action==='mobility'&&e.campaignBossProfile?.mobility==='teleport'&&!reduced?sin(progress*PI)**6:0;
+  const scale=size*(.68+.32*appear)*(1-.65*vanish);
+  f.scale.set(scale,scale*(1-.22*down),scale);
+  f.updateMatrix();
+  k.flashColor.setHex(e.freezeTimer>0?0x6bdeff:e.burnTimer>0?0xff521a:0xffe4af);
+  k.flash=e.isSubdued?0:min(.58,.49*clamp((e.hurtTimer||0)*5)+.2*vanish+(e.freezeTimer>0||e.burnTimer>0?.18:0)+.42*(1-appear));
+  const m={kind,weapon,fur,cloth,fire,t,walk,phase,pace,down,area,hit,wind,turn};
+  if(id==='buddha')buddha(k,m);
+  else if(kind==='hydra'||kind==='python'||id==='dragon')serpent(k,m);
+  else if(['tiger','tortoise','roc','hound','phoenix'].includes(id))beast(k,m);
+  else warrior(k,m);
+  if(hero&&e.isManifested){
+    for(const s of sides)k.add('hoop',fire,0,74,-22,42+s*4,42+s*4,1);
+  }
+  k.flash=0;
+  return fire;
+}

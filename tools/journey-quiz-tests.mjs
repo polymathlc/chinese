@@ -28,7 +28,7 @@
 //    question that cannot be answered right.
 import fs from 'fs';
 
-const GAME = new URL('../journey/index.html', import.meta.url).pathname;
+const GAME = new URL('../journey/index.html', import.meta.url);
 const src = fs.readFileSync(GAME, 'utf8');
 
 const cut = (from, to, what) => {

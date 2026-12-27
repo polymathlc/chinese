@@ -1,5 +1,56 @@
 # 《西游记：孙悟空正传》 (Journey to the West: Wukong's Chronicle)
 
+## 3D 西游 · Local Wukong build
+
+From the **repository root**, run `python3 tools/serve-journey.py` and open [Journey](http://127.0.0.1:8765/journey/). Choose Wukong and start the campaign. The title art is unchanged. The 3D view starts on the battlefield. No build or package installation is required.
+
+- Move with WASD or the arrows. Aim with the pointer. Hold left click to chain an arc, a sweep and a jumping slam. Space or Shift dodges.
+- Press **X** or tap **伸棍突刺 / Extend staff** for a piercing thrust with a 1.8-second cooldown. The button targets the nearest enemy when the stick is released. The training staff has shorter reach. Defeating the chapter 18 boss grants the full Jingubang.
+- **Q** throws and recalls the staff. **E** summons clones. **C** opens the combo list. Scroll to zoom. **Esc** pauses. Touch players use the stick and action buttons.
+- **R** or **F** activates the selected beast form. **E** then casts that form's spell for 45 Qi. In Erlang's campaign, **R** triggers manifestation, **Q** fires the eye lance, right click commands the hound and **E** casts the judgment array.
+- Clear a wave and walk into a reward gate. Each quiz gate still asks three Chinese questions. Answers determine healing and reward upgrades. The game saves progress at chapter checkpoints. Built-in practice does not enter the leaderboard.
+
+The angled WebGL2 camera, lighting, 3D battlefield, model rig and enemy rendering live in `sage/`. The game still runs its existing simulation on a flat arena. Both campaigns use this view. The 34 Journey bosses and five Fengshen bosses, clones, Erlang, his hound and all five transformations use articulated, instanced geometry. The original timers and collision rules drive attack poses, projectile paths, warnings and spell effects. Story illustrations, dialogue, the traveling merchant, gates, some particles, labels, HUD and quizzes continue to use the original canvas or HTML. Sustained slow frames reduce render resolution and disable cast shadows. [Classic view](http://127.0.0.1:8765/journey/?view=classic) is also the fallback on browsers without WebGL2.
+
+### Wukong combat and run choices
+
+Hold left click for combos, or Alt-click the ground to move and Alt-click a foe to chase and attack. Movement, manual attacks, dodging or pausing cancels pursuit. The first hit of each melee swing grants 8 Qi. Dodge an incoming hit in the first 0.15 seconds to gain 12 Qi and charge your guardian. The staff arts use the same Qi as clones and beast spells. Press **V** or tap the scroll icon to pause, inspect costs and review your build. The three staff skills are available in Wukong's usual form, including the training staff before chapter 18.
+
+| Key | Art | Qi | Cooldown | Effect |
+|---|---|---:|---:|---|
+| 2 | 摄妖诀 · Vortex | 15 | 7 s | After 0.22 s, pull up to 12 nearby foes into melee range over 0.41 s. |
+| 3 | 震山击 · Quake | 20 | 8 s | After 0.38 s, stun ordinary foes for 2 s and elites for 1 s. |
+| 1 | 旋风棍 · Whirlwind | 30 | 4.5 s | Move at 82% speed and hit six times at 0.2 s intervals. Dodge to cancel. |
+| 4 | 葫芦 · Gourd | 0 | 5 s | Restore 25% max health. Begin with one drink. Earn one per six kills and one at the midpoint of each boss encounter. Hold up to two. |
+
+Pull and Quake interrupt regular attacks. Either exposes bosses for three seconds while their original attacks continue. Stunned and exposed targets take 30% more damage. Try **2 → 3 → 1** in a crowd. Against bosses, alternating Vortex and Quake during exposure renews it for four seconds. Save a dodge for the counterattack.
+
+On the standard Journey, bosses recover between attacks and change their patterns below half health. Large single hits have diminishing returns against bosses and elites. In a boss room one hit costs at most 33% of max HP with the training staff and 45% with Jingubang, before defenses. The three rhino kings share one health bar and one midpoint refill. The Buddha trial ends at half health and awards the drink at 75%. You can drink after a clear before entering a gate. Step off a gate that appeared underfoot before entering it.
+
+The standard Wukong campaign keeps every earned rank in the checkpoint. Offensive ranks give smaller increases above 16, and secondary effects that multiply an upgraded hit taper above 5. Starting in chapter 13, staff practice covers 60% of the gap if your attack rank is below one fifth of the chapter number. Starting in chapter 33, boss volleys deal 5% of the portion of max HP above ten base hits as extra damage. These changes leave the saved numbers intact.
+
+From chapter 2, one enemy in a normal Wukong room wears a crown. Dodge the Scorcher's fire circle or the Stormcaller's eight shots. Break a Bulwark's protection by pulling, stunning or knocking it down. Pick up the peach to recover 8% max health and 20 Qi. Every three successive elite rooms include all three variants in seeded order. Restoring a checkpoint reproduces the affix and scroll choices for that build.
+
+After the quizzes in chapters 1, 4, 7 and every third chapter thereafter, choose a scroll before claiming the gate reward. The highlighted card is the default. Use Tab or Shift+Tab to reach a card, press Enter or Space to select it, then activate the reward button to claim. A perfect quiz adds a fourth option. Fifteen scrolls can each reach rank three. Opening picks include offense and sustain. Later drafts offer both a known and an unlearned scroll whenever possible. Thunderclap strengthens Quake, Gathering Winds refunds Qi on a group pull, Last Ember improves finishing damage and Morning Dew shortens the gourd cooldown. Skills, protection, resource generation, healing and transformation damage can improve independently. The seed and ranks are in the chapter checkpoint. A new journey resets the scrolls. Existing saves start with no scroll ranks. Erlang retains his own skill system.
+
+### Model and testing
+
+The source asset is `Sun_Wukong_Great_Sage/Sage_Textured.glb`, built from `Source/Sage.sculta` and `Source/finish.cjs`. The original sculpture has no rig. The converter removes the display stand, simplifies geometry, samples individual fur strands, packs the color maps and groups pieces for runtime joints. The game uses a shared specular material in place of the source's separate metallic and roughness maps. The full GLB is not needed by the browser. Three.js r186 is bundled locally with its MIT license.
+
+To rebuild only the character assets with existing Three.js and Sharp packages, run `node tools/pack-sage.mjs /path/to/Sage_Textured.glb /path/to/three /path/to/sharp`. The final two arguments are optional when both packages resolve locally.
+
+Run `node --test tools/journey-{quiz,board,combat}-tests.mjs` in Bash or Zsh. With the local server running, run `node tools/journey-sage-browser-tests.mjs`, `node tools/journey-myth-browser-tests.mjs` and `node tools/journey-staff-browser-tests.mjs` with installed Playwright and Chrome. The second suite stages each boss chapter, checks all form spells, samples attack patterns and tests the chapter 32 story trigger and chapter 96 decision through the next quiz and reward. Set `PLAYWRIGHT_MODULE` to the Playwright entry file if needed. Set `JOURNEY_SCREENSHOTS` to an output directory to save captures. Browser tests block remote requests, use temporary browser profiles and exercise real game code with controlled enemy placements. The staff suite also clears the actual first wave with scripted inputs and verifies scroll choice, save/restore, elites, touch controls and boss resistance. Performance samples use the live animation loop.
+
+### Local balance checks
+
+Use the same Chrome and Playwright setup as above. These checks use throwaway profiles and block external requests.
+
+- `node tools/journey-bank-browser-tests.mjs` exercises offline startup, a permitted local fixture followed by a denied reload, and sign-out during a pending read. It checks three-question gates, healing, reward amounts and zero writes for built-in rounds.
+- `node tools/journey-run-browser-tests.mjs` checks five seeds across all scroll picks, crown rotation, version 1 saves, gourd limits, freeze immunity, the kings' health bar and gate re-entry.
+- `node tools/journey-balance-tests.mjs` runs staged 30 Hz trials with the production game loop and GPU draws skipped. It checks a 15-chapter sample by default. Override `CHAPTERS`, `STYLES=chain,spin,basic`, `GEAR=regular,lean` and `SEEDS=921,147,375` for other comparisons. Each output row is JSON. A timeout means the encounter exceeded 75 simulated seconds.
+- `REQUIRE_CLEAR=1 GEAR=lean,regular CHAPTERS=18,67 SEEDS=921,147,375,1,24,68,333,1024,1429,3698,12007,45021 node tools/journey-balance-tests.mjs` fails on any miss in the 48 Dragon King and Nine-Headed Beast trials.
+- `LINKED=99 SCORE=2 SEEDS=147 node tools/journey-balance-tests.mjs` carries the same character through to the chapter 100 ending. It prefers hearts and attack boons, answers two out of three questions at each gate, selects mercy and checks the victory unlocks. It skips presentation delays. The isolated trials instead start each encounter at full health with a constructed build.
+
 一款基于 HTML5 Canvas + Web Audio API 打造的《西游记》神魔动作肉鸽（Roguelite）网页游戏。完整 100 章连续推进，从花果山、大闹天宫一路写到灵山成佛；包含中英双语、显式开局教学、五种真身、觉醒、持久化神通树、桌面与触屏操作、暂停和低动态效果适配。
 
 ---

@@ -1,0 +1,210 @@
+import * as T from './three.min.js';
+
+const {sin,cos,PI}=Math, up=new T.Vector3(0,1,0);
+const clamp=x=>Math.max(0,Math.min(1,x));
+const smooth=x=>(x=clamp(x),x*x*(3-2*x));
+const vec=(...v)=>new T.Vector3(...v);
+
+async function readSage(){
+  const [response,map]=await Promise.all([
+    fetch(new URL('sage.bin',import.meta.url)),
+    new T.TextureLoader().loadAsync(new URL('sage.webp',import.meta.url).href)
+  ]);
+  if(!response.ok)throw Error('Sage geometry unavailable');
+  map.colorSpace=T.SRGBColorSpace;
+  map.flipY=false;
+  map.anisotropy=4;
+  const bytes=await response.arrayBuffer(),size=new DataView(bytes).getUint32(0,true);
+  const layout=JSON.parse(new TextDecoder().decode(new Uint8Array(bytes,4,size)));
+  let offset=4+((size+3)&~3);
+  const shapes={};
+  for(const [key,[n,count]] of Object.entries(layout)){
+    const g=shapes[key]=new T.BufferGeometry();
+    const v=new Int16Array(bytes,offset,n*8);
+    offset+=v.byteLength;
+    for(const [attr,width,start,den] of [['position',3,0,3000],['normal',3,3,32767],['uv',2,6,32767]]){
+      const a=new Float32Array(n*width);
+      for(let i=0;i<n;i++)for(let k=0;k<width;k++)a[i*width+k]=v[i*8+start+k]/den;
+      g.setAttribute(attr,new T.BufferAttribute(a,width));
+    }
+    g.setIndex(new T.BufferAttribute(new Uint16Array(bytes,offset,count),1));
+    offset+=(count+count%2)*2;
+  }
+  return {map,shapes};
+}
+
+export async function createHero(scene){
+  const {map,shapes}=await readSage();
+  const armor=new T.MeshPhongMaterial({map,shininess:24,specular:0x423225});
+  const weapon=armor.clone();
+  const bones={}, pivots={root:vec()};
+  const root=bones.root=new T.Group();
+  scene.add(root);
+  function joint(name,parent,x,y,z){
+    const pivot=pivots[name]=vec(x,y,z);
+    const mesh=bones[name]=new T.Mesh(shapes[name].translate(-x,-y,-z),armor);
+    mesh.position.copy(pivot).sub(pivots[parent]);
+    mesh.castShadow=true;
+    bones[parent].add(mesh);
+  }
+  joint('pelvis','root',0,4,0);
+  joint('chest','pelvis',0,4.38,0);
+  joint('tail','pelvis',-.4,3.88,-.57);
+  joint('head','chest',0,6.67,0);
+  joint('silk','chest',-.9,6.6,-.38);
+  for(const s of [-1,1]){
+    const k=s<0?'L':'R';
+    joint('hip'+k,'pelvis',s*.52,4,0);
+    joint('shin'+k,'hip'+k,s*.95,2.5,.1);
+    joint('arm'+k,'chest',s*1.18,5.84,0);
+    joint('fore'+k,'arm'+k,s*1.61,4.98,.06);
+    joint('hand'+k,'fore'+k,s>0?2.2:-1.2,s>0?6.04:4.53,.85);
+  }
+
+  // The scalloped end caps slide on a telescoping core and never stretch.
+  const staff=new T.Group();
+  scene.add(staff);
+  const shaft={};
+  for(const key of ['shaft','butt','tip']){
+    const g=shapes[key].translate(-2.206,-6.1,-.85).rotateZ(.112);
+    const mesh=shaft[key]=new T.Mesh(g,weapon);
+    mesh.castShadow=true;
+    staff.add(mesh);
+  }
+  const grip=vec(), tip=vec(), axis=vec(), target=vec(), idle=vec();
+  let heading=0,stride=0,pace=0,lag=0,lagSpeed=0;
+  const lastPosition=vec();
+  function pose(p,state,time,dt,aim,flying,contact){
+    const b=bones, reduced=state.reducedMotion;
+    const art=p.staffArt,whirl=art?.id==='spin',quake=art?.id==='stun',pull=art?.id==='pull';
+    const charge=art?smooth(art.time/art.wind):0;
+    const recover=art?smooth((art.duration-art.time)/(whirl?.17:pull?.23:.28)):0;
+    const power=charge*recover;
+    const turns=whirl?clamp((art.time-art.wind)/1.2)*6*PI:0;
+    const jump=quake?sin(PI*charge):0;
+    const speed=Math.hypot(p.vx,p.vy);
+    const attack=p.isAttacking, mode=p.activeRuyiContactProfile?.mode;
+    const spin=mode==='ring',slam=mode==='slam',thrust=mode==='thrust';
+    const t=attack?clamp(1-p.attackDuration/p.attackMaxDuration):0;
+    const at=p.activeAttackContactAt||.5;
+    const wind=smooth(t/at),follow=smooth((t-at-.035)/(.965-at));
+    const extension=slam?smooth((t/at-.62)/.37):smooth((t/at-.3)/.68);
+    const reach=art?power:spin?smooth(t/.12)*(1-smooth((t-.9)/.1)):extension*(1-smooth((t-at-.04)/(.96-at)));
+    const load=sin(PI*wind), strike=wind*(1-follow), sweep=sin(PI*t);
+    const dash=p.isDashing?clamp(1-p.dashDuration/p.dashMaxDuration):0;
+    const flip=sin(dash*PI),cast=p.isCastingSpell?sin(PI*p.castSpellDuration/p.castSpellMaxDuration):0;
+    const release=p.isSpecialActive?sin(PI*(1-p.specialDuration/p.specialMaxDuration)):0;
+    const moving=speed>5&&!dash;
+    pace+=((moving?1:0)-pace)*(1-Math.exp(-dt*18));
+    // Advance footfalls by distance, even with speed boons. Limit the step
+    // when a new chamber or a dash relocates the hero between frames.
+    const distance=Math.hypot(p.x-lastPosition.x,p.y-lastPosition.z);
+    if(moving)stride+=Math.min(distance,speed*dt)*.072;
+    lastPosition.set(p.x,0,p.y);
+    const walk=sin(stride)*pace;
+    const swing=spin?contact.angle-p.attackAngle:thrust?0:slam?-.32*load:1.6*load-1.3*sin(PI*follow);
+    let angle=attack||p.isSpecialActive?p.attackAngle:moving?Math.atan2(p.vy,p.vx):aim;
+    if(dash)angle=Math.atan2(p.dashTargetY-p.dashStartY,p.dashTargetX-p.dashStartX);
+    const yaw=PI/2-(art?art.angle:angle);
+    const turn=Math.atan2(sin(yaw-heading),cos(yaw-heading));
+    heading+=turn*(1-Math.exp(-dt*(attack?32:16)));
+    // Damped follow-through for the silk, tail and neck after a turn.
+    const tension=reduced?0:Math.max(-.85,Math.min(.85,turn*.55+(spin?.85:.37*swing)));
+    lagSpeed+=(105*(tension-lag)-15*lagSpeed)*dt;
+    lag+=lagSpeed*dt;
+    const size=(p.isAwakened?19:16);
+    root.scale.setScalar(size);
+    root.position.set(p.x,0,p.y);
+    root.rotation.y=heading+(spin?-swing:0);
+    const lift=slam?1.8*load:0;
+    b.pelvis.position.y=3.57+.15*Math.abs(cos(stride))*pace-.17*pace+lift+flip*3.1-.33*strike+.032*sin(time*3);
+    b.pelvis.rotation.set(reduced?flip*.48:dash*PI*2,.13*walk+.22*swing*(spin?0:1),-.055*walk);
+    b.chest.rotation.set(.18*pace+.28*strike-.25*load-.08+.04*sin(time*3),-.29*walk+(spin?0:.65*swing)-.55*strike-.5*release,-.18*strike);
+    b.head.rotation.set(-.24-.17*pace+.075*sin(time*2.1)-.14*strike,-b.chest.rotation.y*.55+.16*lag,.045*sin(time*1.7));
+    b.tail.rotation.set(.22*sin(time*4)+pace*.46,.42*sin(time*3.2)+.44*walk-.56*sweep-lag*.76,.22*sin(time*3.2));
+    b.silk.rotation.set(.25*sin(time*4),-.55*pace-.15+.19*sin(time*4.5)+.52*sweep-lag,.16*sin(time*5)-.24*pace);
+    for(const s of [-1,1]){
+      const k=s<0?'L':'R';
+      const phase=stride+(s<0?PI:0),swingFoot=Math.max(0,cos(phase));
+      const knee=pace*(.18+.95*swingFoot*swingFoot)+flip*.95+.31*strike;
+      b['hip'+k].rotation.set(.44*s*walk-.52*knee-.18*flip-s*.33*strike,0,-.08*s*pace);
+      b['shin'+k].rotation.x=knee;
+    }
+    b.armL.rotation.set(.56*walk-.53*sweep-1.68*cast-.54*flip,-.12,-.16-.6*sweep);
+    b.foreL.rotation.x=-.28-.3*pace-.62*cast;
+    b.armR.rotation.set(-.45*walk-.84*strike-.95*release-.48*cast-.63*load,-.74*strike,.13+.36*load);
+    b.foreR.rotation.set(.32+.35*pace+.68*strike-.92*load-.37*cast,-.31*strike,0);
+    b.handR.rotation.x=-.95*reach;
+    if(art){
+      // Load the back leg, turn the hips before the shoulders, and let the
+      // staff follow through at the same instants used by the damage pulses.
+      const sweep=reduced?0:turns;
+      root.rotation.y-=sweep;
+      b.pelvis.position.y+=jump*3.5+(pull?.9:-.68)*power;
+      b.pelvis.rotation.y+=power*(whirl?-.35:.26);
+      b.chest.rotation.x+=quake?-.42*jump+.76*power:pull?-.28*power:.13*power;
+      b.chest.rotation.y+=whirl?power*(.45+.22*sin(sweep)):-.25*power;
+      b.head.rotation.x-=.24*power;
+      b.armR.rotation.x-=quake?2.64*jump+.95*power:power*(pull?2.3:1.24);
+      b.armR.rotation.z+=power*(whirl?.84:.24);
+      b.foreR.rotation.x-=.78*power;
+      b.armL.rotation.x-=jump*2.44+power*(pull?1.72:.9);
+      b.armL.rotation.z-=power*(pull?1.2:.81);
+      b.hipL.rotation.x-=.56*(jump+power);
+      b.shinL.rotation.x+=1.04*(jump+power);
+      b.hipR.rotation.x+=.17*power;
+      b.tail.rotation.y+=whirl?power*1.3:jump;
+      b.silk.rotation.y-=power*(whirl?1.36:.6);
+    }
+    root.updateMatrixWorld();
+    grip.set(.02,.06,0).applyMatrix4(b.handR.matrixWorld);
+    staff.position.copy(grip);
+    const back=(5.65-3.55*reach)*size;
+    idle.set(.22+.24*pace,.95,-.18-.65*pace).normalize().applyQuaternion(root.quaternion);
+    if(slam&&load)idle.lerp(vec(.14,.72,-1.3).normalize().applyQuaternion(root.quaternion),load).normalize();
+    if(dash&&!reduced)idle.applyAxisAngle(vec(1,0,0).applyQuaternion(root.quaternion),dash*PI*2);
+    axis.copy(idle);
+    let front=3.9*size;
+    if(attack&&contact){
+      const a=spin?contact.angle:p.attackAngle-swing;
+      target.set(p.x+cos(a)*(contact.reach+18),slam?4:thrust?49:54,p.y+sin(a)*(contact.reach+18));
+      if(spin||Math.abs(t-at)<.06)target.set(contact.endX,target.y,contact.endY);
+      target.sub(grip);
+      front+=(target.length()-front)*reach;
+      if(slam)front+=72*load*(1-reach);
+      axis.lerp(target.normalize(),reach).normalize();
+    }
+    if(art){
+      const a=art.angle+(reduced?0:turns);
+      if(whirl)target.set(p.x+cos(a)*art.radius,49+13*sin(turns),p.y+sin(a)*art.radius);
+      else if(quake)target.set(p.x+cos(a)*84,3,p.y+sin(a)*84);
+      else target.set(p.x+cos(a)*70,176,p.y+sin(a)*70);
+      target.sub(grip);
+      const d=target.length();
+      const strength=quake?smooth((charge-.52)/.48)*recover:power;
+      if(jump)axis.lerp(idle.set(-cos(a),.92,-sin(a)).normalize(),jump).normalize();
+      axis.lerp(target.normalize(),strength).normalize();
+      front+=(d-front)*strength+58*jump;
+    }
+    if(flying){
+      staff.position.set(flying.x,48,flying.y);
+      axis.set(cos(flying.spinRotation),.1,sin(flying.spinRotation)).normalize();
+      front=68;
+    }
+    const rear=flying?68:back;
+    staff.quaternion.setFromUnitVectors(up,axis);
+    const thickness=size*(p.weaponStyle==='titan'?1.8:1.35);
+    shaft.shaft.scale.set(thickness,(rear+front)/9.5,thickness);
+    shaft.tip.scale.set(thickness,size,thickness);
+    shaft.butt.scale.copy(shaft.tip.scale);
+    shaft.shaft.position.y=front-3.83*shaft.shaft.scale.y;
+    shaft.tip.position.y=front-3.83*size;
+    shaft.butt.position.y=5.67*size-rear;
+    weapon.color.setHex(p.hasRuyiStaff?0xffe5aa:0xd4d7e0);
+    weapon.emissive.setHex(p.hasRuyiStaff?0xff9a15:0xe47f27).multiplyScalar((p.hasRuyiStaff ? .25 : .075)+.64*reach+(flying ? .45 : 0));
+    armor.emissive.setHex(p.isAwakened?0x713107:0x1c0d04);
+    tip.copy(staff.position).addScaledVector(axis,front);
+    return {tip,grip:flying?staff.position:grip,reach,front};
+  }
+  return {root,staff,pose};
+}
