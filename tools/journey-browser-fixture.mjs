@@ -11,7 +11,7 @@ export async function open(options={},manual=true){
   const page=await browser.newPage({viewport:{width:1440,height:900},...options});
   await page.route('https://**/*',r=>r.abort());
   page.on('pageerror',e=>errors.push(e.message));
-  page.on('console',m=>{if(/Game loop render error|3D stage unavailable|WebGL: INVALID/.test(m.text()))errors.push(m.text())});
+  page.on('console',m=>{if(/Game loop render error|3D stage unavailable|WebGL: INVALID|THREE.WebGLProgram: Shader Error|WebGLProgram: Program Info Log:.*ERROR/.test(m.text()))errors.push(m.text())});
   if(manual)await page.addInitScript(()=>{
     const raf=requestAnimationFrame;
     window.requestAnimationFrame=fn=>fn.name==='gameLoop'?1:raf(fn);

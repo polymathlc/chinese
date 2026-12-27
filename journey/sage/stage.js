@@ -133,7 +133,7 @@ export async function createStage(canvas){
           drawMyth(kit,id,e,p,time,dt,aim,state.reducedMotion);
           models.set(e,id);
         }
-        const height=myth?0:creature(kit,e,p,time,state.reducedMotion);
+        const height=myth?0:creature(kit,e,p,time,state.reducedMotion,dt);
         shadow(e.x,e.y,e.radius);
         if(!e.isDying&&!myth&&!e.isAlly)bars.push({e,height});
       }

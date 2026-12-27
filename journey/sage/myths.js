@@ -67,13 +67,36 @@ function face(k,m,kind=m.kind){
   const {add:o,link:b}=k,{fur,cloth,fire,weapon:w,t,hit}=m;
   const human=['king','sage','child','royal','general','buddha','monk','spider'].includes(kind);
   const feline=['lion','leopard','tiger'].includes(kind),ape=kind==='ape',dragon=kind==='dragon';
-  const long=dragon||kind==='hound'||kind==='deer'||kind==='rhino';
-  const muzzle=long?21:16;
+  const serpent=kind==='python';
+  const long=serpent||dragon||kind==='hound'||kind==='deer'||kind==='rhino';
+  const bull=kind==='bull', rhino=kind==='rhino';
+  const muzzle=long?21:bull?20:16;
+  const jaw=2*hit+Math.max(0,sin(t*3))*.45;
   o('orb',fur,0,0,0,14,15,13);
   if(!human&&kind!=='eagle'){
-    o('orb',ape?0xbd865a:fur,0,-4,10,10,8,long?14:9);
-    o('orb',kind==='boar'?0xe69c7f:ink,0,-3,muzzle+2,kind==='boar'?9:5,kind==='boar'?6:2.8,3);
-    o('orb',ink,0,-8-hit*2,14,7,1+hit*2,5);
+    o('orb',ape?0xbd865a:fur,0,-3,10,bull||rhino?12:10,7,long||bull?14:9);
+    o('orb',ink,0,-8-jaw,13,8,1+jaw,muzzle-12);
+    o('orb',fur,0,-10-jaw*1.7,13,8,3,muzzle-12);
+    o('orb',kind==='boar'?0xe69c7f:bull||rhino?0x704343:ink,0,-3,muzzle+2,bull||rhino||kind==='boar'?9:5,bull||rhino?5:2.8,3);
+    if(serpent){
+      for(const s of sides){
+        b('horn',ivory,7*s,-6,17,6*s,-15-jaw,22,2);
+        b('lock',cloth,s*7,4,1,s*21,-8,-16,6);
+        b('horn',gold,8*s,6,0,16*s,16,-10,3);
+        b('spike',ivory,8*s,4,4,24*s,6,-4,2);
+      }
+    }
+    if(bull||rhino||dragon){
+      for(const s of sides){
+        o('orb',ink,s*4,-3,muzzle+4.3,1.9,1.6,1,.2,0,s*.4);
+        b('horn',ivory,s*7,-7,muzzle-2,s*6,-12-jaw*.4,muzzle+1,1.35);
+        for(let j=0;j<5;j++){
+          const x=s*(10+j%2*2),end=s*(19-j+sin(t*3+j)*.7);
+          b('lock',j%2?fur:dragon?0x5ba6ad:0x372124,x,5-j*3,6,end,1-j*5,-9+2*j,4,3);
+        }
+      }
+      for(let j=-3;j<=3;j++)b('lock',dragon?0xc6bc8b:0x302023,j*2,-10,10,j*3,-29+abs(j)*3-jaw,12+sin(4*t+j)*2,3);
+    }
   }
   if(human){
     o('orb',kind==='buddha'?0x513126:ink,0,7,-3,15,11,14);
@@ -112,7 +135,9 @@ function face(k,m,kind=m.kind){
     for(let j=-2;j<=2;j++)b('leaf',j%2?gold:cloth,j*4,10,0,j*6,23-abs(j)*3,-23,4,2);
   }
   if(kind==='rhino'){
-    b('spike',ivory,0,1,18,0,19,32,6);
+    b('horn',ivory,0,1,18,0,22,30,6);
+    o('shell',steel,0,10,-2,15,8,14);
+    for(let i=0;i<3;i++)b('horn',cloth,0,12,-4*i,0,24-i*2,-8-5*i,4);
     b('spike',gold,0,2,10,0,12,16,4);
   }
   if(kind==='elephant'){
@@ -129,10 +154,15 @@ function face(k,m,kind=m.kind){
     }
   }
   for(const s of sides){
-    const ex=human?5:7;
+    const ex=human?5:bull||rhino?8.5:7;
     o('orb',ink,s*ex,1,11.7,4,2.8,2,0,0,s*.25);
-    o('lamp',fire,s*ex,1,13.2,2.1,human?1:1.55,1.2,0,0,s*.27);
-    o('orb',w==='cymbals'?light:ink,s*ex,4,12,5.8,1.4,1.4,0,0,s*.31);
+    o('lamp',fire,s*ex,rhino||bull?1.65:1,bull||rhino||dragon?14:13.2,2.1,human?1:1.48,1.2,0,0,s*.27);
+    b('leaf',w==='cymbals'?light:ink,s*(ex-5),2.6,13,s*(ex+6),6,11,1.55,1.9);
+    if(!human)b('leaf',dragon?light:fur,s*ex,5,12,s*17,10,5,2.4,2);
+    if(human){
+      o('orb',fur,s*13,-1,2,2.3,4,2);
+      b('lock',ink,s*11,7,3,s*13,-6,2,2.3);
+    }
     if(kind==='skull'){
       o('orb',ink,0,-2,19,3,3,2);
       for(let i=0;i<4;i++)o('box',ivory,s*(1+i*1.8),-8,18, .8,2,1);
@@ -153,15 +183,26 @@ function face(k,m,kind=m.kind){
       b('club',gold,s*8,8,0,s*16,20,-6,2.8);
       for(let j=0;j<3;j++)b('spike',gold,s*(13+j*2),17+j*2,-5,s*(10+j*8),30+j*2,-15+j*5,2.4);
       if(dragon){
-        b('leaf',cloth,s*11,4,5,s*24,7,-18,7,4);
-        b('club',light,s*6,-5,22,s*22,-1,24,1);
-        b('spike',light,s*22,-1,24,s*34,-12+sin(t*4)*4,15,1.1);
+        for(let i=0;i<5;i++)b('lock',i%2?cloth:0x237b87,s*9,8-i*3,2,s*(23+i),17-6*i,-20+sin(t*3+i)*2,6,4);
+        let x=s*6,y=-5,z=22;
+        for(let j=1;j<=9;j++){
+          const X=s*(6+j*4),Y=-5+sin(j*.56)*6+sin(t*4-j*.41)*j*.38,Z=22+sin(j*.46)*6;
+          b('club',light,x,y,z,X,Y,Z,1.25-j*.102);
+          x=X;y=Y;z=Z;
+        }
       }
     }
     if(kind==='bull'){
-      b('club',ivory,s*10,6,0,s*26,11,1,6);
-      b('spike',ivory,s*26,11,1,s*32,29,4,4.8);
-      o('hoop',gold,0,-8,21,4,4,1);
+      // Broad ridged bases taper into inward-curving ivory points.
+      for(let j=0;j<5;j++){
+        const a=j*.35,A=a+.35;
+        b('club',j===1?gold:ivory,s*(11+21*sin(a)),7+20*(1-cos(a)),j,
+          s*(11+21*sin(A)),7+20*(1-cos(A)),j+1,6-j*.74);
+      }
+      b('horn',ivory,s*31,30,5,s*25,43,9,2.9);
+      b('lock',fur,s*11,2,0,s*24,0,1,4);
+      for(let i=0;i<5;i++)b('lock',i%2?0x58332c:ink,s*(i*3),9,1,s*i*4,27-i*3,-13,5);
+      if(s===1)o('hoop',gold,0,-9,25,5,5,1);
     }
     if(kind==='elephant'||kind==='boar'||feline||ape||dragon){
       const tusk=kind==='elephant';
@@ -173,7 +214,8 @@ function face(k,m,kind=m.kind){
   }
   if(!human&&kind!=='eagle'){
     o('club',gold,0,9,0,12,3,12);
-    o('lamp',fire,0,10,11,3,4,2);
+    o('leaf',gold,0,10,11,4,7,2);
+    o('lamp',fire,0,10,13,2,3,1);
   }
 }
 const abs=Math.abs;
@@ -264,19 +306,30 @@ function weapon(k,m,s){
       for(let i=-5;i<=5;i++)o('orb',light,3*i,50+i*i*.38,0,3.4,4,2);
       break;
     case 'maul':case 'club':
-      o('club',steel,0,35,0,8,35,8);
-      for(let i=0;i<4;i++)o('club',gold,0,22+9*i,0,9,3,9);
+      o('mail',steel,0,35,0,12,16,12);
+      for(const y of [21,48])o('shell',gold,0,y,0,13,5,13,y===21?PI:0);
+      for(let j=0;j<8;j++){
+        const a=j*PI/4;
+        o('leaf',gold,11*sin(a),36,11*cos(a),2,13,2,0,a);
+        o('rock',fire,12*sin(a),35,12*cos(a),1.6,3,1.6);
+      }
+      o('spike',ivory,0,55,0,4,12,4);
       break;
     case 'spear':case 'trident':case 'flame':case 'rings':case 'halberd':
       for(let i=-1;i<=1;i++){
-        const dx=w==='halberd'?13:7;
-        b('leaf',i===0?ivory:gold,0,37,0,i*dx,i===0?72:59,0,3,1.8);
+        const dx=w==='halberd'?13:10;
+        b('leaf',i===0?ivory:gold,0,37,0,i*dx,i===0?72:56,0,3,1.8);
+        if(i&&w==='trident')b('horn',ivory,i*dx,54,0,i*dx*.85,67,0,1.9);
       }
       o('leaf',red,0,31,0,4,12,4);break;
     case 'blade':case 'sabre':case 'ice':case 'fire':case 'sand':
-      o('box',gold,0,9,0,11,2,3);
+      o('leaf',gold,0,9,0,3,14,3,0,0,PI*.5);
       b('leaf',steel,0,8,0,0,64,0,6,2);
-      b('spike',fire,0,9,2,0,64,1,1.7);break;
+      for(const side of sides){
+        b('spike',fire,0,9,side*2,0,64,side,1.25);
+        b('horn',gold,side*6,8,0,side*11,17,0,2.5);
+      }
+      break;
     case 'branch':
       for(let j=-2;j<=2;j++)b('spike',gold,0,31,0,9*j,54-4*abs(j),0,2.5);
       break;
@@ -294,7 +347,9 @@ function warrior(k,m){
   const titan=w==='fists',spider=kind==='spider',beast=['bull','ape','lion','boar','rhino','elephant'].includes(kind);
   const robe=['royal','sage','skull','mouse','rabbit','monk'].includes(kind);
   const broad=titan?1.44:beast?1.16:robe?.86:1;
-  const hip=40+3*abs(walk)-7*wind-4*hit-22*down;
+  const breath=sin(t*2.8)*.85;
+  const hip=41+2*abs(walk)-6*wind-5*hit-22*down;
+  const heave=beast?.14:0;
   if(spider){
     o('orb',ink,0,34,-24,25,23,31);
     for(let i=0;i<4;i++)for(const s of sides){
@@ -312,9 +367,10 @@ function warrior(k,m){
     const knee=step*9+6+rise+down*15;
     b('club',cloth,s*8,hip+1,0,s*11,hip*.55+rise*.7,knee,8);
     b('club',ink,s*11,hip*.55+rise*.7,knee,s*12,5+rise,foot,6);
-    o('rock',gold,s*11,hip*.55+rise*.7,knee,7,6,7);
+    o('shell',steel,s*11,hip*.55+rise*.7,knee,8,7,8);
+    o('leaf',gold,s*11,hip*.55+rise*.7-2,knee+6,4,8,2);
     o('orb',ink,s*12,5+rise,foot+3,7,5,11);
-    o('club',gold,s*12,6+rise,foot+4,7,2,10);
+    o('shell',gold,s*12,7+rise,foot+1,6.7,3,6.8);
     if(w==='rings'||w==='flame'){
       o('hoop',fire,s*12,rise,foot+5,11,11,1,0,PI/2);
       b('leaf',red,s*12,rise,foot,s*12,rise+9,foot-29,4);
@@ -325,12 +381,17 @@ function warrior(k,m){
     o('club',gold,0,hip-27,-2,21,2,20);
   }
   // Lead with the hips and shoulder. The head counter-rotates to track the target.
-  k.push(0,hip,0,.12*pace-.23*wind+.32*hit+.62*down,turn-.15*walk,.035*walk);
-  o('orb',cloth,0,16,0,19*broad,23,14*broad);
-  for(let i=0;i<4;i++){
-    const r=(17+i*1.2)*broad;
-    o('club',i===3?cloth:ink,0,8+i*5,0,r,6,r*.76);
-    o('club',gold,0,5+i*5,0,r,1.4,r*.76);
+  k.push(0,hip,0,heave+.12*pace-.23*wind+.32*hit+.62*down,turn-.15*walk,.035*walk);
+  o('mail',robe?cloth:0x384456,0,18+breath*.4,0,22*broad,18,17*broad);
+  o('club',gold,0,3,0,17*broad,4,14*broad);
+  o('shell',cloth,0,31+breath,0,19*broad,8,14*broad);
+  for(const s of sides){
+    b('club',gold,s*17*broad,30,6*broad,s*4,21,17*broad,2);
+    b('club',cloth,s*15*broad,7,8*broad,s*4,16,16*broad,2);
+    for(let i=0;i<5;i++){
+      const x=(6+i*2)*s*broad;
+      b('leaf',i%2?gold:cloth,x,4,13*broad-i,x*1.18,-15+abs(i-1)*2+2*walk*s,17*broad-i,3,1.4);
+    }
   }
   o('club',cloth,0,0,0,18*broad,7,15*broad);
   for(let j=0;j<12;j++){
@@ -339,18 +400,32 @@ function warrior(k,m){
     o('orb',gold,sin(a)*18*broad,-1,cos(a)*15*broad,1.4,2,1.4);
   }
   for(const s of sides){
-    for(let j=0;j<3;j++)o('leaf',j%2?gold:cloth,s*(19+j)*broad,31-j*4,0,12,5,15,0,0,s*.28);
+    k.push(s*21*broad,28+breath,0,0,0,s*(.23+wind*.3));
+    for(let j=0;j<3;j++){
+      o('shell',j===1?gold:cloth,s*(2-j),7-j*5,0,13-j,8,15-j);
+      for(let i=-1;i<=1;i++)o('orb',gold,s*(2-j)+i*6,2-j*5,13-j-abs(i)*2,1.5,1.5,1.5);
+    }
+    k.pop();
+    if(beast||kind==='dragon')for(let j=0;j<6;j++)
+      b('lock',j%2?fur:ink,s*(11+j)*broad,36,2-j,s*(20+j)*broad,47-j*2+breath,-18-j*2,6,4);
     if(beast||kind==='king')for(let j=0;j<3;j++)
       b('spike',ivory,s*(18+3*j)*broad,30,j*3,s*(22+5*j)*broad,46-4*j,3*j,3);
-    // Cloth strips trail the shoulder with independent phase and velocity.
+    // The cloth tips lag behind the shoulder on the return stroke.
     for(let j=0;j<3;j++){
       const x=s*(10+j*3),z=-13-j*6;
-      b('leaf',j===1?red:cloth,x,30,z,x+s*(7+3*j)+5*sin(t*3+j),-17-j*5,z-10-17*pace+6*cos(t*4+j),7,2.3);
+      const X=x+s*(5+2*j)+3*sin(t*3+j),Z=z-9-9*pace;
+      b('leaf',cloth,x,30,z,X,6,Z,7,2.3);
+      b('leaf',j===1?red:cloth,X,9,Z,X+s*5+6*sin(t*3+j-1.4)-m.sway*12,-17-j*5,Z-7-18*pace+6*cos(t*4+j),6,2);
     }
   }
-  o('orb',gold,0,20,14*broad,9,9,4);
-  o('orb',ink,0,20,17*broad,7,7,3);
-  o('lamp',fire,0,20,19*broad,4,4,2);
+  o('orb',gold,0,19,16*broad,9,9,4);
+  o('orb',ink,0,19,18*broad,7.6,7.6,3);
+  for(let i=0;i<8;i++){
+    const a=i*PI/4;
+    o('leaf',gold,5*sin(a),19+5*cos(a),20*broad,1.55,3.9,1.1,0,0,-a);
+  }
+  o('orb',gold,0,19,21*broad,4.4,4.4,2.2);
+  o('lamp',fire,0,19,22*broad,2.5,2.5,1.6);
   if(kind==='monk')for(let j=0;j<9;j++)o('orb',w==='cymbals'?gold:ivory,(j-4)*4,20+(j-4)**2*.6,17-abs(j-4),3.2,3.2,3.2);
   if(w==='plumes'||w==='eyes'||w==='nine'||w==='ice'||w==='fire'||w==='sand'){
     const n=w==='nine'?8:w==='plumes'?15:w==='eyes'?19:7;
@@ -381,7 +456,7 @@ function warrior(k,m){
   if(kind==='ape'){
     for(let j=0;j<12;j++)o('orb',fur,-5-j*2,-8+sin(j*.5)*7,-13-j*2.3,3.5,3.5,3.5);
   }
-  k.push(0,46+sin(t*3),3,-.21-.45*turn*turn+down*.45,-turn*.7,.04*sin(t*3),kind==='child'?1.18:1);
+  k.push(0,48+breath,beast?8:5,-.25-heave-.32*turn*turn+down*.45,-turn*.7,.04*sin(t*3)-.11*m.sway,kind==='child'?1.18:1);
   face(k,m);
   k.pop();
   for(const s of sides){
@@ -394,11 +469,13 @@ function warrior(k,m){
     b('club',cloth,x,28,0,elbow,ey,ez,r);
     o('orb',cloth,elbow,ey,ez,r,r,r);
     b('club',steel,elbow,ey,ez,hx,hy,hz,r*1.1);
-    o('rock',gold,hx,hy+1,hz-3,r*1.2,r*1.2,r*1.2);
+    b('club',gold,elbow,ey,ez,elbow+(hx-elbow)*.3,ey+(hy-ey)*.3,ez+(hz-ez)*.3,r*1.22);
+    o('shell',gold,hx,hy+1,hz-3,r*1.17,r*1.14,r*1.2,PI/2);
     o('orb',fur,hx,hy,hz+2,r,r,r);
     if(titan)for(let j=-2;j<=2;j++)o('rock',ink,hx+j*5,hy,hz+12,3,6,5);
-    const angle=.14-.85*pull+drive*(m.area?2.04:1.33);
-    k.push(hx,hy,hz+4,angle,0,-.17*s+.39*drive*s);
+    for(let j=-1;j<=1;j++)o('orb',fur,hx+s*j*r*.42,hy-.5,hz+r*.96,r*.32,r*.48,r*.45);
+    const angle=.25-(beast?1.28:.93)*pull+drive*(m.area?2.04:1.33)+.06*walk+.035*breath;
+    k.push(hx,hy,hz+4,angle,0,-.23*s+.39*drive*s+.18*m.sway);
     weapon(k,m,s);k.pop();
   }
   k.pop();
@@ -444,6 +521,10 @@ function serpent(k,m){
       }
       if(i)b('club',m.fur,x,y,z,X,Y,Z,r);
       o('orb',m.fur,X,Y,Z,r,r,r);
+      if(hydra&&i%2===0){
+        for(const s of sides)b('leaf',i===8?gold:m.cloth,X+s*3,Y+3,Z,X+s*11,Y-5,Z-5,3,2);
+        o('orb',i===8?gold:0xb46439,X,Y-2,Z+5,5,3,2);
+      }
       if(i%2===0){
         o('orb',m.cloth,X,Y+r*.6,Z,r*.81,r*.53,r*.9);
         b('spike',gold,X,Y+r*.6,Z,X,Y+r*1.62,Z-r*.65,3);
@@ -457,7 +538,16 @@ function serpent(k,m){
     k.push(x,y,z,m.hit*.3-.23,hydra?a*.48:0,0,hydra?.69:1.16);
     face(k,m,dragon?'dragon':'python');k.pop();
   }
-  if(hydra)o('orb',m.cloth,0,23,0,34,20,28);
+  if(hydra){
+    o('mail',m.cloth,0,23,0,37,20,29);
+    for(let i=0;i<16;i++){
+      const a=i*PI/8,x=sin(a),z=cos(a),curl=sin(m.t*3+i);
+      b('lock',i%2?m.fur:0x5b2129,22*x,24,17*z,43*x,6+curl*3,35*z,9,5);
+      b('horn',i%2?ivory:gold,28*x,24,23*z,40*x,38+curl*3,33*z,3);
+    }
+    o('shell',gold,0,23,28,9,5,9,PI/2);
+    o('lamp',m.fire,0,23,32,3,5,2);
+  }
 }
 
 function beast(k,m){
@@ -532,6 +622,7 @@ export function drawMyth(k,id,e,player,time,dt,aim,reduced){
   }else if(hound)contact=e.state==='hound_empowered_slam'?.72:.58;
   else if(action==='aoe')contact=e.isBuddhaBoss?.99:.72;
   else if(action==='mobility')contact=.84;
+  if(e.pendingBossAttack?.contactAt)contact=e.pendingBossAttack.contactAt;
   const wind=ease(progress/(contact*.68))*(1-ease((progress/contact-.68)/.32));
   const hit=ease((progress/contact-.7)/.3)*(1-ease((progress-contact)/(1-contact)));
   const dash=e.isDashing?clamp(1-e.dashDuration/e.dashMaxDuration):0;
@@ -543,7 +634,7 @@ export function drawMyth(k,id,e,player,time,dt,aim,reduced){
   if(dash)a=atan2(e.dashTargetY-e.dashStartY,e.dashTargetX-e.dashStartX);
   let state=motion.get(e);
   if(!state||state.id!==id||time-state.last>.2){
-    state={id,x:e.x,y:e.y,yaw:PI/2-a,phase:0,pace:0,down:0,last:time,born:time};
+    state={id,x:e.x,y:e.y,yaw:PI/2-a,phase:0,pace:0,down:0,sway:0,last:time,born:time};
     motion.set(e,state);
   }
   const dist=hypot(e.x-state.x,e.y-state.y);
@@ -552,6 +643,7 @@ export function drawMyth(k,id,e,player,time,dt,aim,reduced){
     state.yaw+=atan2(sin(delta),cos(delta))*(1-Math.exp(-dt*(attacking?26:11)));
     state.pace+=((moving&&!dash&&!e.isSubdued?1:0)-state.pace)*(1-Math.exp(-dt*16));
     state.phase+=min(dist,dt*360)*.047;
+    state.sway+=((wind-hit)-state.sway)*(1-Math.exp(-dt*9));
     state.down+=((e.isSubdued||e.isKnockedDown?1:0)-state.down)*(1-Math.exp(-dt*10));
     state.x=e.x;state.y=e.y;state.last=time;
   }
@@ -574,7 +666,7 @@ export function drawMyth(k,id,e,player,time,dt,aim,reduced){
   f.updateMatrix();
   k.flashColor.setHex(e.freezeTimer>0?0x6bdeff:e.burnTimer>0?0xff521a:0xffe4af);
   k.flash=e.isSubdued?0:min(.58,.49*clamp((e.hurtTimer||0)*5)+.2*vanish+(e.freezeTimer>0||e.burnTimer>0?.18:0)+.42*(1-appear));
-  const m={kind,weapon,fur,cloth,fire,t,walk,phase,pace,down,area,hit,wind,turn};
+  const m={kind,weapon,fur,cloth,fire,t,walk,phase,pace,down,area,hit,wind,turn,sway:reduced?0:state.sway};
   if(id==='buddha')buddha(k,m);
   else if(kind==='hydra'||kind==='python'||id==='dragon')serpent(k,m);
   else if(['tiger','tortoise','roc','hound','phoenix'].includes(id))beast(k,m);

@@ -1,4 +1,5 @@
 import * as T from './three.min.js';
+import {finishSage,crown,skirt} from './regalia.js';
 
 const {sin,cos,PI}=Math, up=new T.Vector3(0,1,0);
 const clamp=x=>Math.max(0,Math.min(1,x));
@@ -35,8 +36,7 @@ async function readSage(){
 
 export async function createHero(scene){
   const {map,shapes}=await readSage();
-  const armor=new T.MeshPhongMaterial({map,shininess:24,specular:0x423225});
-  const weapon=armor.clone();
+  const {suit:armor,staff:weapon,wind:scarf}=finishSage(shapes,map);
   const bones={}, pivots={root:vec()};
   const root=bones.root=new T.Group();
   scene.add(root);
@@ -71,11 +71,13 @@ export async function createHero(scene){
     mesh.castShadow=true;
     staff.add(mesh);
   }
+  const plumes=crown(bones.head),panels=skirt(bones.pelvis);
   const grip=vec(), tip=vec(), axis=vec(), target=vec(), idle=vec();
-  let heading=0,stride=0,pace=0,lag=0,lagSpeed=0;
+  let heading=0,stride=0,pace=0,lag=0,lagSpeed=0,settle=0,landing=0;
   const lastPosition=vec();
   function pose(p,state,time,dt,aim,flying,contact){
     const b=bones, reduced=state.reducedMotion;
+    if(reduced)time=0; // Stop idle tail and silk oscillation as well as secondary wind.
     const art=p.staffArt,whirl=art?.id==='spin',quake=art?.id==='stun',pull=art?.id==='pull';
     const charge=art?smooth(art.time/art.wind):0;
     const recover=art?smooth((art.duration-art.time)/(whirl?.17:pull?.23:.28)):0;
@@ -101,7 +103,7 @@ export async function createHero(scene){
     const distance=Math.hypot(p.x-lastPosition.x,p.y-lastPosition.z);
     if(moving)stride+=Math.min(distance,speed*dt)*.072;
     lastPosition.set(p.x,0,p.y);
-    const walk=sin(stride)*pace;
+    const walk=sin(stride)*pace,breath=reduced?0:sin(time*2.8);
     const swing=spin?contact.angle-p.attackAngle:thrust?0:slam?-.32*load:1.6*load-1.3*sin(PI*follow);
     let angle=attack||p.isSpecialActive?p.attackAngle:moving?Math.atan2(p.vy,p.vx):aim;
     if(dash)angle=Math.atan2(p.dashTargetY-p.dashStartY,p.dashTargetX-p.dashStartX);
@@ -112,26 +114,37 @@ export async function createHero(scene){
     const tension=reduced?0:Math.max(-.85,Math.min(.85,turn*.55+(spin?.85:.37*swing)));
     lagSpeed+=(105*(tension-lag)-15*lagSpeed)*dt;
     lag+=lagSpeed*dt;
+    // Let the hips settle under the slam. Contact and active frames
+    // still come exclusively from the simulation.
+    const weight=quake?power:slam?strike:0;
+    if(dt){
+      landing+=((reduced?0:weight)-landing)*(1-Math.exp(-dt*30));
+      settle+=(landing-settle)*(1-Math.exp(-dt*12));
+    }
+    const followThrough=landing-settle;
     const size=(p.isAwakened?19:16);
     root.scale.setScalar(size);
     root.position.set(p.x,0,p.y);
+    const drive=thrust?.63*strike:.34*strike+.28*power;
+    b.pelvis.position.z=drive-.26*load+.14*pace;
+    b.pelvis.position.x=-.11*walk-.12*strike;
     root.rotation.y=heading+(spin?-swing:0);
     const lift=slam?1.8*load:0;
-    b.pelvis.position.y=3.57+.15*Math.abs(cos(stride))*pace-.17*pace+lift+flip*3.1-.33*strike+.032*sin(time*3);
+    b.pelvis.position.y=3.5+.18*Math.abs(sin(stride))*pace-.2*pace+lift+flip*3.1-.32*strike-.18*load-.33*followThrough+.022*breath;
     b.pelvis.rotation.set(reduced?flip*.48:dash*PI*2,.13*walk+.22*swing*(spin?0:1),-.055*walk);
-    b.chest.rotation.set(.18*pace+.28*strike-.25*load-.08+.04*sin(time*3),-.29*walk+(spin?0:.65*swing)-.55*strike-.5*release,-.18*strike);
-    b.head.rotation.set(-.24-.17*pace+.075*sin(time*2.1)-.14*strike,-b.chest.rotation.y*.55+.16*lag,.045*sin(time*1.7));
+    b.chest.rotation.set(.21*pace+.31*strike-.27*load+.03+.03*breath+.27*followThrough,-.29*walk+(spin?0:.65*swing)-.55*strike-.5*release-.11,-.18*strike-.055*walk);
+    b.head.rotation.set(-.23-.17*pace+.05*breath-.14*strike,-b.chest.rotation.y*.55+.16*lag,.035*breath-.1*followThrough);
     b.tail.rotation.set(.22*sin(time*4)+pace*.46,.42*sin(time*3.2)+.44*walk-.56*sweep-lag*.76,.22*sin(time*3.2));
     b.silk.rotation.set(.25*sin(time*4),-.55*pace-.15+.19*sin(time*4.5)+.52*sweep-lag,.16*sin(time*5)-.24*pace);
     for(const s of [-1,1]){
       const k=s<0?'L':'R';
       const phase=stride+(s<0?PI:0),swingFoot=Math.max(0,cos(phase));
-      const knee=pace*(.18+.95*swingFoot*swingFoot)+flip*.95+.31*strike;
-      b['hip'+k].rotation.set(.44*s*walk-.52*knee-.18*flip-s*.33*strike,0,-.08*s*pace);
+      const knee=.24+pace*(.1+.98*swingFoot*swingFoot)+flip*.95+.3*strike+.22*load+.19*landing;
+      b['hip'+k].rotation.set(.47*s*walk-.52*knee-.18*flip-s*(.11+.29*strike),.11*s,-.05*s*pace);
       b['shin'+k].rotation.x=knee;
     }
-    b.armL.rotation.set(.56*walk-.53*sweep-1.68*cast-.54*flip,-.12,-.16-.6*sweep);
-    b.foreL.rotation.x=-.28-.3*pace-.62*cast;
+    b.armL.rotation.set(.56*walk-.53*sweep-1.68*cast-.54*flip-.19-.1*load,-.12,-.16-.6*sweep-.17*strike);
+    b.foreL.rotation.x=-.41-.33*pace-.62*cast-.4*load;
     b.armR.rotation.set(-.45*walk-.84*strike-.95*release-.48*cast-.63*load,-.74*strike,.13+.36*load);
     b.foreR.rotation.set(.32+.35*pace+.68*strike-.92*load-.37*cast,-.31*strike,0);
     b.handR.rotation.x=-.95*reach;
@@ -156,11 +169,16 @@ export async function createHero(scene){
       b.tail.rotation.y+=whirl?power*1.3:jump;
       b.silk.rotation.y-=power*(whirl?1.36:.6);
     }
+    // The crown tips flex behind a turn while the free end of the scarf
+    // rolls along its length. The circlet and neck stay rigid.
+    scarf.value.set(time*6.2,pace*.74+lag,reduced?0:1);
+    plumes(time,pace,lag+.27*power,landing,reduced);
+    panels(time,pace,lag,whirl?power:.35*reach,reduced);
     root.updateMatrixWorld();
     grip.set(.02,.06,0).applyMatrix4(b.handR.matrixWorld);
     staff.position.copy(grip);
     const back=(5.65-3.55*reach)*size;
-    idle.set(.22+.24*pace,.95,-.18-.65*pace).normalize().applyQuaternion(root.quaternion);
+    idle.set(.22+.26*pace+.03*breath,.95,-.18-.65*pace-.08*lag).normalize().applyQuaternion(root.quaternion);
     if(slam&&load)idle.lerp(vec(.14,.72,-1.3).normalize().applyQuaternion(root.quaternion),load).normalize();
     if(dash&&!reduced)idle.applyAxisAngle(vec(1,0,0).applyQuaternion(root.quaternion),dash*PI*2);
     axis.copy(idle);
@@ -200,9 +218,9 @@ export async function createHero(scene){
     shaft.shaft.position.y=front-3.83*shaft.shaft.scale.y;
     shaft.tip.position.y=front-3.83*size;
     shaft.butt.position.y=5.67*size-rear;
-    weapon.color.setHex(p.hasRuyiStaff?0xffe5aa:0xd4d7e0);
-    weapon.emissive.setHex(p.hasRuyiStaff?0xff9a15:0xe47f27).multiplyScalar((p.hasRuyiStaff ? .25 : .075)+.64*reach+(flying ? .45 : 0));
-    armor.emissive.setHex(p.isAwakened?0x713107:0x1c0d04);
+    weapon.color.setHex(p.hasRuyiStaff?0xffefb4:0xe8dbce);
+    weapon.emissive.setHex(p.hasRuyiStaff?0xff9a15:0xe47f27).multiplyScalar((p.hasRuyiStaff ? .045 : .018)+.52*reach+(flying ? .45 : 0));
+    armor.emissive.setHex(p.isAwakened?0x713107:0x080403);
     tip.copy(staff.position).addScaledVector(axis,front);
     return {tip,grip:flying?staff.position:grip,reach,front};
   }
