@@ -15,7 +15,7 @@ const prefix='@journey/staff/v1/';
 try {
   assert(['127.0.0.1','localhost'].includes(new URL(url).hostname));
   const oldHtml=source(deployed,'index.html'),oldGuard=source(deployed,'combat-guardians.js');
-  const firstHtml=source(rc1,'index.html');
+  const firstHtml=source(rc1,'index.html'),firstArts=source(rc1,'staff-arts.js');
   let version;
   const p=await browser.newPage({serviceWorkers:'block'});
   p.on('pageerror',e=>errors.push(e.message));
@@ -24,6 +24,8 @@ try {
     if(!link.startsWith(url)||route.request().method()!=='GET')return route.abort();
     if(link===url && version!=='candidate')
       return route.fulfill({contentType:'text/html',body:version==='old'?oldHtml:firstHtml});
+    if(version==='rc1'&&link===url+'staff-arts.js')
+      return route.fulfill({contentType:'text/javascript',body:firstArts});
     if(version==='old'&&link.startsWith(url+'combat-guardians.js'))
       return route.fulfill({contentType:'text/javascript',body:oldGuard});
     return route.continue();

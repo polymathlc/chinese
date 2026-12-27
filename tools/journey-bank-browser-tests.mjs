@@ -58,6 +58,7 @@ try{
         if(window.testMode==='slow')await new Promise(resolve=>window.finishRead=resolve);
         return [{id:'fixture',data:()=>({topic:'词语',blocks:[
           {type:'text',content:'小鸟在天空中____。'},
+          {type:'image',url:'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==',alt:'两只小鸟张开翅膀，下面是树林。'},
           {type:'mcq',options:[{id:'a',text:'飞翔'},{id:'b',text:'游泳'}],correctId:'a'}
         ]})}];
       }`
@@ -85,6 +86,10 @@ try{
     });
     if(!switched)await p.locator('#quiz-host .qz-btn:not(.ghost)').click();
     await p.locator('#quiz-host .qz-opt').first().waitFor();
+    const figure=p.locator('#quiz-host .qz-pic');
+    assert.equal(await figure.getAttribute('alt'),'两只小鸟张开翅膀，下面是树林。');
+    await figure.dispatchEvent('error');
+    assert.equal(await p.locator('#quiz-host .qz-figure-note').innerText(),'两只小鸟张开翅膀，下面是树林。');
     assert.deepEqual(await p.evaluate(async switched=>{
       if(switched){authEvent({uid:'other'});await JourneyBank.ready}
       const fromBank=jqSession.questions.filter(q=>q.fromBank).length;

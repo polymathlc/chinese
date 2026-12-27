@@ -73,7 +73,7 @@ function face(k,m,kind=m.kind){
   const bull=kind==='bull', rhino=kind==='rhino';
   const muzzle=long?21:bull?20:16;
   const jaw=2*hit+Math.max(0,sin(t*3))*.45;
-  o('orb',fur,0,0,0,14,15,13);
+  o(human?'visage':serpent||dragon?'scalehide':'pelt',fur,0,0,0,14,15,13);
   if(!human&&kind!=='eagle'){
     o('orb',ape?0xbd865a:fur,0,-3,10,bull||rhino?12:10,7,long||bull?14:9);
     o('orb',ink,0,-8-jaw,13,8,1+jaw,muzzle-12);
@@ -352,7 +352,7 @@ function warrior(k,m){
   const hip=(spider?41:beast?49:53)-pace*(3-1.4*cos(2*m.phase+.52))-6*wind-5*hit-26*down;
   const heave=beast?.14:0;
   if(spider){
-    o('orb',ink,0,34,-24,25,23,31);
+    o('scalehide',ink,0,34,-24,25,23,31);
     for(let i=0;i<4;i++)for(const s of sides){
       const lift=max(0,s*(i%2?walk:-walk))*12;
       const x=(42+(i%3)*5)*s,z=(i-1.5)*24;
@@ -526,7 +526,7 @@ function serpent(k,m){
         X=cos(u*9)*38*(1-u**4)+w*4;Y=11+u**2*67+m.wind*18*u;Z=sin(u*9)*38+u**6*(19+m.hit*34);
       }
       if(i)b('club',m.fur,x,y,z,X,Y,Z,r);
-      o('orb',m.fur,X,Y,Z,r,r,r);
+      o('scalehide',m.fur,X,Y,Z,r,r,r);
       if(hydra&&i%2===0){
         for(const s of sides)b('leaf',i===8?gold:m.cloth,X+s*3,Y+3,Z,X+s*11,Y-5,Z-5,3,2);
         o('orb',i===8?gold:0xb46439,X,Y-2,Z+5,5,3,2);
@@ -560,7 +560,7 @@ function beast(k,m){
   const {add:o,link:b}=k,{kind,cloth,fur,fire,hit,wind,pace,phase,t}=m;
   const turtle=kind==='turtle', dog=kind==='hound', bird=kind==='eagle';
   if(bird){
-    o('orb',fur,0,45,0,18,17,37,-.18);
+    o('pelt',fur,0,45,0,18,17,37,-.18);
     k.push(0,55,25,-.13+hit*.41);face(k,m);k.pop();
     k.push(0,52,0);wings(k,m);k.pop();
     for(let j=-3;j<=3;j++)b('leaf',j%2?gold:cloth,j*2,43,-18,j*8,42+sin(t*5+j)*6,-76+abs(j)*6,7,3);
@@ -570,9 +570,9 @@ function beast(k,m){
     }
     return;
   }
-  o('orb',fur,0,31,0,turtle?34:17,17,36);
+  o(turtle?'scalehide':'pelt',fur,0,31,0,turtle?34:17,17,36);
   if(turtle){
-    o('orb',cloth,0,38,0,39,27,42);
+    o('scalehide',cloth,0,38,0,39,27,42);
     o('club',gold,0,36,0,41,4,45);
     for(let j=-2;j<=2;j++)for(let l=-2;l<=2;l++){
       const d=j*j+l*l;if(d>5)continue;

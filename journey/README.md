@@ -45,11 +45,36 @@ Before a rollback, close other game tabs and keep a local profile backup. Return
 
 ### Model and testing
 
-The source asset is `Sun_Wukong_Great_Sage/Sage_Textured.glb`, built from `Source/Sage.sculta` and `Source/finish.cjs`. The original sculpture has no rig. The converter removes the display stand, simplifies geometry, samples individual fur strands, packs the color maps and groups pieces for runtime joints. The browser uses the existing atlas tile order to distinguish metal, fabric and fur. Keep the tile IDs in `sage/regalia.js` in sync with the packer when repacking. That module also animates the crown feathers and waist panels. `sage/forge.js` builds shared instanced surfaces for enemies. `sage/stride.js` fits the packed sculpture to its longer limbs, separates each boot at the ankle and shares the stride curve with the enemies. Its offsets depend on the revised sculpture and its bind pose. If the mesh changes, inspect the boot seams and run the sole-contact test in the Sage browser suite. Ship all three modules with the rest of `sage/`. The full GLB is not needed by the browser. Three.js r186 is bundled locally with its MIT license.
+The source asset is `Sun_Wukong_Great_Sage/Sage_Textured.glb`, built from `Source/Sage.sculta` and `Source/finish.cjs`. The original sculpture has no rig. The converter removes the display stand, simplifies geometry, samples individual fur strands, packs the color maps and groups pieces for runtime joints. The browser uses the existing atlas tile order to distinguish metal, fabric and fur. Keep the tile IDs in `sage/regalia.js` in sync with the packer when repacking. That module also animates the crown feathers and waist panels. `sage/forge.js` provides fallback surfaces for enemies. `sage/stride.js` fits the packed sculpture to its longer limbs, separates each boot at the ankle and shares the stride curve with the enemies. Its offsets depend on the revised sculpture and its bind pose. If the mesh changes, inspect the boot seams and run the sole-contact test in the Sage browser suite. Ship all three modules with the rest of `sage/`. The full GLB is not needed by the browser. Three.js r186 is bundled locally with its MIT license.
 
 To rebuild only the character assets with existing Three.js and Sharp packages, run `node tools/pack-sage.mjs /path/to/Sage_Textured.glb /path/to/three /path/to/sharp`. The final two arguments are optional when both packages resolve locally.
 
 Run `node --test tools/journey-{quiz,board,combat}-tests.mjs` in Bash or Zsh. With the local server running, run `node tools/journey-sage-browser-tests.mjs`, `node tools/journey-myth-browser-tests.mjs` and `node tools/journey-staff-browser-tests.mjs` with installed Playwright and Chrome. The second suite stages each boss chapter, checks all form spells, samples attack patterns and tests the chapter 32 story trigger and chapter 96 decision through the next quiz and reward. Set `PLAYWRIGHT_MODULE` to the Playwright entry file if needed. Set `JOURNEY_SCREENSHOTS` to an output directory to save captures. Browser tests block remote requests, use temporary browser profiles and exercise real game code with controlled enemy placements. The staff suite also clears the actual first wave with scripted inputs and verifies scroll choice, save/restore, elites, touch controls and boss resistance. Performance samples use the live animation loop.
+
+### Sculta cast
+
+The archer and patrols originally used procedural shapes in `sage/creatures.js` and `sage/forge.js`. The story, transformation and summon profiles live in `sage/myths.js`. Those rigs still drive local joint matrices. The normal 3D path now instances the meshes and embedded texture from `sage/cast.glb`. The loader in `sage/cast.js` supports only the packed format written by `tools/sculta/finish.py`. Missing cast data falls back to the built-in meshes. A missing Wukong pack falls back to classic. The staff runtime is inline in `index.html` so both modes have the same checkpoint and skill logic even offline.
+
+Build from the repository root with Sculta 0.5.1, Python and Pillow. Set SCULTA_CLI to the installed sculta.mjs. Use a temporary folder for the intermediates.
+
+```sh
+work=$(mktemp -d)
+node "$SCULTA_CLI" eval --scene --strict --out "$work/raw.glb" tools/sculta/cast.sculta
+python3 tools/sculta/finish.py "$work/raw.glb" journey/sage/cast.glb
+```
+
+The 18 source parts use joint-local coordinates. The finishing pass assigns UVs and paints a seeded 768×768 atlas with padded tiles. The stage adds exposed brass and rim light in the shader. Regenerate the static assets below only for inspection or editing. With a local server, JOURNEY_URL pointing to the game and Playwright configured, capture both patrol and story transforms. The final optional exporter also needs NumPy.
+
+```sh
+CAST_POSES="$work/poses.json" node tools/journey-cast-browser-tests.mjs
+python3 tools/sculta/poses.py journey/sage/cast.glb "$work/poses.json" "$work/actors"
+python3 tools/sculta/actors.py journey/sage/cast.glb "$work/poses.json" "$work/cast.glb"
+python3 tools/sculta/actors.py journey/sage/cast.glb "$work/poses.json" "$work/archer.glb" mountain_archer
+```
+
+Each editable .sculta scene embeds the part definitions and the resting transforms as affine cages. Apply reusable geometry edits to cast.sculta and pose edits to the rigs. The GLB exports have static scenes, one per ID. The game animates the joint-local parts directly. Hoops and luminous effects remain renderer effects. No per-enemy asset downloads.
+
+Run `node tools/journey-touch-browser-tests.mjs` for offline touch, classic startup and checkpoint checks. Optional `TEST_WEB_FONTS=1` adds a pass allowing Google Fonts GET requests before the blocked-font pass. All classroom services remain blocked. Teacher diagram blocks should include an accurate alt, altText, description or caption. Pasted images should carry alt text. A missing description is announced. The game cannot infer visual content from a teacher URL.
 
 ### Local balance checks
 

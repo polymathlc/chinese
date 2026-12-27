@@ -1,3 +1,4 @@
+import {currentCast} from './cast.js';
 import {footfall,clearance} from './stride.js';
 import * as T from './three.min.js';
 import {forgedShapes} from './forge.js';
@@ -9,7 +10,8 @@ const clamp=x=>Math.max(0,Math.min(1,x));
 // Each family shares a handful of instanced buffers, including articulated parts.
 export function batch(scene,capacity,staticBatch=false){
   const material=new T.MeshPhongMaterial({shininess:12,specular:0x27211f});
-  if(!staticBatch){
+  const cast=staticBatch?null:currentCast();
+  if(!staticBatch&&!cast){
     // A small shared grain and darkening at the ends of each plate bring
     // the procedural surfaces closer to the painted armor of the Sage.
     const tile=document.createElement('canvas');
@@ -26,10 +28,20 @@ export function batch(scene,capacity,staticBatch=false){
     context.putImageData(image,0,0);
     material.map=new T.CanvasTexture(tile);
     material.map.colorSpace=T.SRGBColorSpace;
+  }
+  if(!staticBatch){
+    if(cast)material.map=cast.map;
     material.shininess=21;
     material.specular.setHex(0x211c16);
     material.vertexColors=true;
     material.onBeforeCompile=shader=>{
+      // The warm channel in the atlas marks exposed brass. Apply a
+      // little of its own color even when dyeing the backing cloth black.
+      if(cast)shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
+        #include <color_fragment>
+        float gilt=smoothstep(.24,.83,sampledDiffuseColor.r-sampledDiffuseColor.b);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.356,.087),gilt*.85);
+      `);
       shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
         float rim=1.0-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
         outgoingLight+=vec3(.085,.066,.044)*rim*rim*rim;
@@ -53,7 +65,11 @@ export function batch(scene,capacity,staticBatch=false){
   }
   leaf.computeVertexNormals();
   if(!staticBatch){
-    Object.assign(shapes,forgedShapes());
+    if(cast)Object.assign(shapes,cast.shapes);
+    else {
+      Object.assign(shapes,forgedShapes());
+      for(const key of ['mask','visage','pelt','scalehide'])shapes[key]=shapes.orb;
+    }
     for(const geometry of Object.values(shapes)){
       if(geometry.attributes.color)continue;
       const white=new Float32Array(geometry.attributes.position.count*3).fill(1);
@@ -130,9 +146,29 @@ export function batch(scene,capacity,staticBatch=false){
       counts[k]=0;
     }
   }
-  const api={add,link,push,pop,flush,frame:new T.Object3D(),flash:0,flashColor:new T.Color(0xffc395)};
+  const api={cast:!!cast,add,link,push,pop,flush,frame:new T.Object3D(),flash:0,flashColor:new T.Color(0xffc395)};
   return api;
 }
+
+// Cloth and bindings differentiate related patrol rigs at arena scale.
+const livery={
+  fengshen_mirror_disciple:[0x354064,0x9aaecc],fengshen_soul_guard:[0x46223b,0xcf6852],
+  fengshen_array_adept:[0x412354,0x928ae3],fengshen_meishan_raider:[0x94754c,0xb33220],
+  ngp_stoneback_macaque:[0x534541,0xa67b54],ngp_wind_scout:[0x146064,0x88dcc0],
+  ngp_jade_sword_adept:[0x244e3e,0x61a581],ngp_thunder_talisman:[0x332951,0x9280e2],
+  ngp_bronze_guardian:[0x734732,0xbe804b],ngp_coral_sentinel:[0x194557,0xe66f55],
+  ngp_pearl_siren:[0x1f566c,0xd2b6d2],ngp_abyssal_shell:[0x17424c,0x389388],
+  ngp_cloud_lancer:[0x476382,0xb8ceca],ngp_star_fire_archer:[0x69322d,0xe4853c],
+  ngp_thunder_drum_colossus:[0x33284d,0xa271ba],ngp_nether_chain_warden:[0x313549,0x677f9c],
+  ngp_white_bone_stalker:[0x857e66,0xf4dbc8],ngp_flame_cloud_spearling:[0x883325,0xff9550],
+  ngp_iron_fan_witch:[0x1e514a,0x7abe7c],ngp_lion_fang_brute:[0x382b24,0xc47c3b],
+  ngp_shadow_mouse:[0x47324b,0xb67491],ngp_frost_hare:[0x859ba8,0xc1ddf2],
+  ngp_dustbreaker:[0x604634,0xd5ab71],campaign_disciple:[0x334270,0x95acc9],
+  campaign_thorn_spirit:[0x2b492f,0x80a54d],campaign_late_acolyte:[0x61352a,0xd99753],
+  tianbing:[0x475074,0xc99141],tian_archer:[0x1e4464,0xb09253],
+  bagua_golem:[0x625445,0xba492f],tianbing_commander:[0x7e3525,0xdea84b],
+  demon_ape:[0x342a31,0xa74022]
+};
 
 const movement=new WeakMap();
 const shotWindow={ranged_archer:.22,ranged_spider:.2,aoe_ghost:.15,mini_boss_golem:.18,mini_boss_commander:.2};
@@ -186,12 +222,12 @@ export function creature(kit,e,p,time,reduced,dt=0){
   const sides=[-1,1];
   if(spider){
     const lift=wind*6-attack*4;
-    o('orb',0x151725,0,22,-11,17,16,22);
+    o('scalehide',0x151725,0,22,-11,17,16,22);
     for(let i=-1;i<3;i++){
-      o('shell',i===2?0x685a48:0x294457,0,28+i+lift*.4,-14+i*8,17-Math.abs(i)*1.5,10,10,-.4);
+      o('shell',i===2?0x685a48:e.typeKey==='ngp_web_cocoon_hexer'?0x783c73:e.typeKey==='cave_spider'?0x42335a:0x294457,0,28+i+lift*.4,-14+i*8,17-Math.abs(i)*1.5,10,10,-.4);
       o('lamp',0x93ef73,0,38+i+lift*.4,-14+i*8,2,1,3);
     }
-    o('orb',0x161523,0,20+lift,12,13,12,12);
+    o('scalehide',0x161523,0,20+lift,12,13,12,12);
     for(const s of sides){
       b('horn',bone,s*6,18+lift,21,s*8,6+lift,25,2.6);
       for(let i=0;i<3;i++)o('lamp',0xbbff63,(4+i*3.6)*s,23+i+lift,23-i*2,2.7-i*.6,2.4-i*.6,2);
@@ -220,7 +256,7 @@ export function creature(kit,e,p,time,reduced,dt=0){
     const brace=charge?0:wind;
     const y=25+Math.abs(walk)*2-brace*3;
     const rush=lunge*6-brace*4;
-    o('orb',fur,0,y,-2,fox?11:18,fox?12:17,26);
+    o('pelt',fur,0,y,-2,fox?11:18,fox?12:17,26);
     for(const s of sides){
       for(const k of sides){
         const gait=s*k*walk,x=s*(fox?7:11),z=k*15;
@@ -237,7 +273,7 @@ export function creature(kit,e,p,time,reduced,dt=0){
     }
     {
       kit.push(0,y+6+breath+brace*3,22+rush,.35*lunge-.34*brace-.13,.12*walk);
-      o('orb',fur,0,0,0,fox?12:16,13,13);
+      o('pelt',fur,0,0,0,fox?12:16,13,13);
       o('orb',fox?bone:0x94534a,0,-5,10,fox?6:10,6,10);
       o('orb',ink,0,-4,19,fox?3:8,fox?2.2:5,2);
       for(const s of sides){
@@ -263,8 +299,9 @@ export function creature(kit,e,p,time,reduced,dt=0){
     return (fox?69:61)*size;
   }
 
-  const coat=ape?0x593322:ghost?0x194b52:bow?0x25445c:guard?0x176879:tank?0x43495b:0x382939;
-  const accent=ghost?0x54cfbb:bow?0x337c94:guard?0x20999c:ape?red:brute?0x8d2a1b:0xab6c2e;
+  const uniform=livery[e.typeKey];
+  const coat=uniform?uniform[0]:ape?0x593322:ghost?0x194b52:bow?0x25445c:guard?0x176879:tank?0x43495b:0x382939;
+  const accent=uniform?uniform[1]:ghost?0x54cfbb:bow?0x337c94:guard?0x20999c:ape?red:brute?0x8d2a1b:0xab6c2e;
   const hip=(ghost?35:ape?36:brute?41:43)-move*(2.4-1.3*cos(phase*2+.45))-wind*5-attack*3;
   const broad=tank?1.27:brute?1.13:bow?.78:ape?.89:.92;
   const twist=(bow?-.3:ape?.18:.12)+.19*walk+(bow?-.55:.55)*wind-.62*attack;
@@ -290,7 +327,7 @@ export function creature(kit,e,p,time,reduced,dt=0){
   }
 
   kit.push(0,hip,0,(ape?.24:.075)+move*.12-.21*wind+attack*.34,twist,.033*walk);
-  o('mail',ape?0x83513b:tank?0x505964:coat,0,13,0,12.7*broad,15,9.5*broad);
+  o('mail',uniform?coat:ape?0x83513b:tank?0x505964:coat,0,13,0,12.7*broad,15,9.5*broad);
   o('club',ink,0,1,0,10.6*broad,5,8.3*broad);
   o('shell',gold,0,1,8.2*broad,3.1,2.4,1.5,PI/2);
   o('club',ape?coat:ink,0,27,1,5.4,10,5.4);
@@ -317,6 +354,16 @@ export function creature(kit,e,p,time,reduced,dt=0){
   }
   o('shell',gold,0,13,9.6*broad,2.8,1.4,3,PI/2);
   o('orb',ink,0,13,10.7*broad,1.65,1.85,.6);
+  if(bow&&kit.cast){
+    // Back quiver, fletching and crossed baldric stay with the rib cage.
+    b('sleeve',0x5d2d1e,3,2,-9,-13,31,-10,4);
+    b('club',gold,-12,29,-10,-13,31,-10,4.3);
+    b('club',0x7b3e22,-9,25,5,8,2,6,1.55);
+    for(let i=-1;i<=1;i++){
+      b('club',bone,-12,29,-10,-18+4*i,42-i*i*3,-11,.55);
+      b('leaf',i?accent:0xac3929,-16+3*i,36-i*i*3,-11,-19+4*i,45-i*i*3,-11,1.6);
+    }
+  }
   if(ape){
     let x=0,y=0,z=-7;
     for(let j=1;j<=8;j++){
@@ -327,9 +374,9 @@ export function creature(kit,e,p,time,reduced,dt=0){
   }
   kit.push(0,(ape?32:34)+.38*breath,ape?5:2,-.17-.11*move+.19*attack,-.78*twist,0,
     ape?.72:tank?.7:.605);
-  o('orb',ape?coat:ink,0,0,0,10.7,13,11.5);
+  o(ape?'pelt':'mask',ape?coat:ink,0,0,0,10.7,13,11.5);
   if(ape){
-    o('orb',0xc07951,0,-2,7,9,8,5);
+    o('visage',0xc07951,0,-2,7,9,8,5);
     o('orb',0xd59866,0,-5,12,6.4,4.5,4);
     o('orb',0x271816,0,-3,15,3.5,1.5,1);
     o('orb',ink,0,-6,15,4,.55+attack,1.3);
@@ -347,7 +394,12 @@ export function creature(kit,e,p,time,reduced,dt=0){
       for(let i=0;i<4;i++)b('lock',i%2?coat:0x844728,s*9,4-i*3,6,s*(17-i),-i*5,-3,4);
     }else{
       o('leaf',accent,s*12,-2,1,3,10,6,.2,0,.25*s);
-      if(!bow)b('horn',guard?gold:bone,s*9,11,0,s*18,23,-4,3.6);
+      if(e.typeKey==='ngp_frost_hare')b('lock',accent,s*6,14,0,s*11,37,-7,3.5);
+      else if(e.typeKey==='campaign_thorn_spirit'){
+        b('horn',coat,s*8,12,0,s*14,27,-4,2.4);
+        b('leaf',accent,s*11,18,0,s*20,27,2,3);
+      }
+      else if(!bow)b('horn',guard?gold:bone,s*9,11,0,s*18,23,-4,3.6);
       else for(let i=0;i<3;i++)b('leaf',i%2?gold:accent,s*10,5,1,s*(21-i*2),15-i*4,-9,3);
     }
     const eye=ape?12:11.5;
@@ -377,9 +429,12 @@ export function creature(kit,e,p,time,reduced,dt=0){
       o('orb',ape?0x8b5433:0x574335,hx+j*r*.4,hy+.1,hz+.74*r,r*.26,r*.53,r*.35);
     if(s<0||tank)continue;
     if(bow){
+      if(kit.cast)o('bow',0x99532e,hx,hy,hz-5,1.8,24,4.9);
       for(const side of sides){
-        b('club',gold,hx,hy,hz,hx,hy+side*13,hz+3,1.4);
-        b('club',coat,hx,hy+side*13,hz+3,hx,hy+side*24,hz-5,1.25);
+        if(!kit.cast){
+          b('club',gold,hx,hy,hz,hx,hy+side*13,hz+3,1.4);
+          b('club',coat,hx,hy+side*13,hz+3,hx,hy+side*24,hz-5,1.25);
+        }
         b('club',bone,hx,hy+side*24,hz-5,-2-wind*6,6+wind*12,17-wind*13,.45);
       }
       if(!e.shotFired)b('spike',bone,-2-wind*6,6+wind*12,17-wind*13,hx+4,hy,hz+14,1.1);

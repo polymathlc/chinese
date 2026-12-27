@@ -1,3 +1,4 @@
+import {loadCast} from './cast.js';
 import * as T from './three.min.js';
 import {drawMyth,identity} from './myths.js';
 import {createEffects} from './effects.js';
@@ -30,7 +31,9 @@ export async function createStage(canvas){
   scene.add(new T.HemisphereLight(0xd9edff,0xbe998c,1.55),rim,key,key.target);
   let hero;
   try {
-    hero=await createHero(scene);
+    [hero]=await Promise.all([createHero(scene),loadCast().catch(e=>{
+      console.warn('Using built-in character meshes',e);
+    })]);
   } catch(error) {
     // Incomplete asset loads must leave the original canvas usable.
     renderer.dispose();
