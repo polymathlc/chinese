@@ -49,6 +49,10 @@ def export(pack,poses,path):
     ids=[((k+i)%72,) for k in range(0,72,2) for i in (0,1,2,1,3,2)]
     shapes['hoop']=dict(attributes={'POSITION':attribute(pos,3)},indices=attribute(ids,1))
     doc.update(nodes=[],meshes=[],scenes=[],materials=[],extensionsUsed=['KHR_materials_unlit'])
+    # Approximate the stage's Phong finishes for static glTF viewers. Tint
+    # alone cannot distinguish surfaces such as brass and dyed fabric.
+    finishes={k:(0,.9) for k in 'mane pelt lock straw silk brocade portrait basalt'.split()}
+    finishes.update(cuirass=(.64,.31),tide=(.1,.38),scalehide=(.1,.38))
     materials,meshes={},{}
     for name,parts in poses.items():
         root=dict(name=name,children=[],scale=[.015]*3)
@@ -58,17 +62,19 @@ def export(pack,poses,path):
             kind=part['name']
             lamp=kind in ('hoop','lamp')
             rgb=tuple(round(min(1,max(0,n)),5) for n in part['rgb'])
-            if (lamp,rgb) not in materials:
-                pbr=dict(baseColorFactor=[*rgb,1],metallicFactor=.07,roughnessFactor=.66)
+            metal,rough=finishes.get(kind,(.07,.66))
+            surface=(lamp,rgb,metal,rough)
+            if surface not in materials:
+                pbr=dict(baseColorFactor=[*rgb,1],metallicFactor=metal,roughnessFactor=rough)
                 material=dict(pbrMetallicRoughness=pbr)
                 if lamp: material.update(doubleSided=True,extensions={'KHR_materials_unlit':{}})
                 else: pbr['baseColorTexture']=dict(index=0)
-                materials[lamp,rgb]=len(doc['materials'])
+                materials[surface]=len(doc['materials'])
                 doc['materials'].append(material)
             key=(kind,rgb)
             if key not in meshes:
                 meshes[key]=len(doc['meshes'])
-                doc['meshes'].append(dict(name=kind,primitives=[dict(shapes[kind],material=materials[lamp,rgb])]))
+                doc['meshes'].append(dict(name=kind,primitives=[dict(shapes[kind],material=materials[surface])]))
             root['children'].append(len(doc['nodes']))
             chain=transforms(part['matrix'])
             if len(chain)>1:

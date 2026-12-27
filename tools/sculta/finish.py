@@ -5,7 +5,7 @@ from pathlib import Path
 from random import Random
 from PIL import Image
 
-tiles = 'mail shell helm mask sleeve shoe bow horn leaf lock pelt scalehide visage orb club rock'.split()
+tiles = 'mail shell helm mask sleeve shoe bow horn leaf lock pelt scalehide visage orb club rock cuirass brocade silk mane basalt straw portrait tide hide'.split()
 aliases = {'box':'mail', 'spike':'horn'}
 N, pad = 192, 6
 rng = Random(1982)
@@ -68,11 +68,73 @@ def paint(name,u,v):
         x=abs(u-.5)
         base-=58*exp(-((x-.06)**2*820+(v-.46)**2*175))
         return (base,base-12*exp(-((v-.61)*9)**2),base-12)
+    if name=='cuirass':
+        # Silver mountain scales, picked-out rivets and a blue steel border.
+        t=v*8
+        s=(u*21+.5*int(t))%1-.5
+        notch=abs(s)*.77
+        y=(t+notch)%1
+        base=225+age*.56-68*y**2+15*cos(s*6)
+        if y>.84: base-=80
+        if .68<y<.81: base+=52
+        if abs(s)<.075 and .27<y<.51: brass=.78
+        if v>.83 or v<.18:
+            base=115+age+grain+29*cos(30*pi*u)
+            if abs(v-.92+.026*cos(u*26*pi))<.011: base=244
+            if min(abs(v-.845),abs(v-.98),abs(v-.18))<.011: brass=.86
+    if name in ('brocade','silk'):
+        # Woven waves with narrow lines of gold couching.
+        r=14 if name=='brocade' else 6
+        a=2*pi*u*r
+        base=202+26*cos(a+.33*sin(11*v))+age*.51+grain*.4
+        base+=12*sin(272*u)*sin(250*v)
+        wave=(v*6+.22*cos(a*.5)+.08*cos(a*1.5))%1
+        if wave<.055: base+=44
+        if .16<wave<.21: base-=36
+        if v>.76:
+            base-=38
+            if min(abs(wave-.1),abs(wave-.35))<.052: brass=.93
+        if min(abs(v-.77),abs(v-.94),abs(v-.97))<.01: brass=.91
+    if name=='mane':
+        x=2*pi*u+.115*sin(v*7+u*16)
+        base=163+age+34*sin(51*x+v*8+noise)+21*sin(89*x+noise)+26*cos(10*x)+35*v
+        if v<.26: base-=32
+    if name=='basalt':
+        fault=abs(sin(19*u+3*sin(7*v)+.18*sin(34*v))+cos(22*v+2*sin(u*16)))
+        base=166+age*1.7+grain*.6+37*sin(8*v+4*u)+20*sin(4*u+34*v)
+        if fault<.19: base*=.43
+        if fault<.055 and .14<v<.85: brass=.71
+        if .76<v<.84 and cos(u*94)>.58: brass=.5
+    if name=='straw':
+        rib=2*pi*32*u
+        base=194+age+21*cos(rib)+18*cos(2*rib)*sin(139*v)+16*sin(190*v)
+        if v>.87: base-=103
+        if .77<v<.83 or .2<v<.28: base=56+age
+        if .81<v<.84: brass=1
+    if name=='portrait':
+        x=abs(u-.5)
+        hollow=exp(-((x-.074)**2*1750+(v-.47)**2*351))
+        cheek=exp(-((x-.1)**2*650+(v-.62)**2*112))
+        base=238+age*.27-72*hollow-68*max(0,v-.54)-34*min(1,x*4)**2
+        return base,base-25*cheek,base-31*cheek-9
+    if name=='tide':
+        t=v*6
+        s=(u*14+.5*int(t))%1-.5
+        d=t%1+.32*(s*2)**2
+        base=233+age*.65-78*d+14*sin(23*d)
+        if d>.97: base*=.52
+        if .84<d<.94: brass=.75
+    if name=='hide':
+        base=175+age+20*sin(15*u+4*v)+10*cos(27*u+v*36)+noise*23
+        seam=abs(abs(u-.5)-.127-.021*sin(6*v))
+        if seam<.011: base-=55
+        if seam<.005 and cos(159*v)>.1: brass=.73
+        if min(abs(v-.89),abs(v-.85))<.009: base+=49
     if name=='rock': base += 24*sin(39*v+sin(17*u)+sin(11*u+19*v))
     return tuple(base+(g-base)*brass for g in (255,182+age,73+age))
 
 def atlas():
-    im=Image.new('RGB',(4*N,4*N))
+    im=Image.new('RGB',(5*N,5*N))
     for i,name in enumerate(tiles):
         data=[]
         for y in range(N):
@@ -82,7 +144,7 @@ def atlas():
                 data.append(tuple(max(0,min(255,round(c))) for c in paint(name,u,v)))
         tile=Image.new('RGB',(N,N))
         tile.putdata(data)
-        im.paste(tile,(i%4*N,i//4*N))
+        im.paste(tile,(i%5*N,i//5*N))
     stream=io.BytesIO()
     im.quantize(192).save(stream,format='PNG')
     return stream.getvalue()
@@ -148,7 +210,7 @@ def finish(src,dest):
                     cache[key]=len(xyz)
                     xyz.append(pos[i])
                     norm.append(nor[i])
-                    uv.append(tuple((t*N+pad+q*(N-2*pad))/(4*N) for t,q in [(tile%4,u),(tile//4,v)]))
+                    uv.append(tuple((t*N+pad+q*(N-2*pad))/(5*N) for t,q in [(tile%5,u),(tile//5,v)]))
                 indices.append((cache[key],))
         attrs={'POSITION':emit(xyz,3),'NORMAL':emit(norm,3),'TEXCOORD_0':emit(uv,2)}
         g['scenes'][0]['nodes'].append(len(g['nodes']))

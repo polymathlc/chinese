@@ -63,7 +63,11 @@ node "$SCULTA_CLI" eval --scene --strict --out "$work/raw.glb" tools/sculta/cast
 python3 tools/sculta/finish.py "$work/raw.glb" journey/sage/cast.glb
 ```
 
-The 18 source parts use joint-local coordinates. The finishing pass assigns UVs and paints a seeded 768×768 atlas with padded tiles. The stage adds exposed brass and rim light in the shader. Regenerate the static assets below only for inspection or editing. With a local server, JOURNEY_URL pointing to the game and Playwright configured, capture both patrol and story transforms. The final optional exporter also needs NumPy.
+The 27 source parts use joint-local coordinates. The finishing pass assigns UVs and paints a seeded 960×960 atlas with 25 padded tiles. The stage adds exposed brass and rim light in the shader. The cast loader checks the required parts before use so an older cached pack falls back to the built-in meshes. Keep `sage/vestments.js` with the other modules. It provides joint-local faces, clothes and regalia for the story rigs. `sage/creatures.js` selects cloth, alloy and wet finishes, and poses the archer's bow from the combat state. These renderers never advance the attack clock.
+
+When editing gait, run the cast suite below. It samples planted feet during a straight approach at 128 units per second on the archer, monkey, warden, Erlang and Bull Demon King. Keep the order of the boot or hoof instances in sync with the test. Check turns and wind-ups visually as well.
+
+Regenerate the static assets below only for inspection or editing. With a local server, JOURNEY_URL pointing to the game and Playwright configured, capture both patrol and story transforms. The final optional exporter also needs NumPy.
 
 ```sh
 CAST_POSES="$work/poses.json" node tools/journey-cast-browser-tests.mjs
@@ -72,7 +76,7 @@ python3 tools/sculta/actors.py journey/sage/cast.glb "$work/poses.json" "$work/c
 python3 tools/sculta/actors.py journey/sage/cast.glb "$work/poses.json" "$work/archer.glb" mountain_archer
 ```
 
-Each editable .sculta scene embeds the part definitions and the resting transforms as affine cages. Apply reusable geometry edits to cast.sculta and pose edits to the rigs. The GLB exports have static scenes, one per ID. The game animates the joint-local parts directly. Hoops and luminous effects remain renderer effects. No per-enemy asset downloads.
+Each editable .sculta scene embeds the part definitions and the resting transforms as affine cages. Apply reusable geometry edits to cast.sculta and pose edits to the rigs. The GLB exports have static scenes, one per ID. Metallic and roughness values approximate the stage highlights under viewer lighting. The game animates the joint-local parts directly. Hoops and luminous effects remain renderer effects. No per-enemy asset downloads.
 
 Run `node tools/journey-touch-browser-tests.mjs` for offline touch, classic startup and checkpoint checks. Optional `TEST_WEB_FONTS=1` adds a pass allowing Google Fonts GET requests before the blocked-font pass. All classroom services remain blocked. Teacher diagram blocks should include an accurate alt, altText, description or caption. Pasted images should carry alt text. A missing description is announced. The game cannot infer visual content from a teacher URL.
 

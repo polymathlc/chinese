@@ -49,6 +49,20 @@ export function batch(scene,capacity,staticBatch=false){
       `);
     };
   }
+  // Identical shaders share programs. Cloth absorbs the key light,
+  // polished silver catches it and the rain hat stays matte.
+  function finish(shininess,specular){
+    const variant=material.clone();
+    variant.onBeforeCompile=material.onBeforeCompile;
+    variant.shininess=shininess;
+    variant.specular.setHex(specular);
+    return variant;
+  }
+  const fabrics=cast?finish(7,0x13151a):material;
+  const alloy=cast?finish(48,0x777f89):material;
+  const wet=cast?finish(30,0x57665e):material;
+  const finishes={mane:fabrics,pelt:fabrics,lock:fabrics,straw:fabrics,silk:fabrics,
+    brocade:fabrics,portrait:fabrics,basalt:fabrics,cuirass:alloy,tide:wet,scalehide:wet};
   const glow=new T.MeshBasicMaterial();
   const meshes={},counts={};
   const shapes={
@@ -82,7 +96,7 @@ export function batch(scene,capacity,staticBatch=false){
   const palette=new Map();
   function add(kind,paint,x,y,z,w,h,d,ax=0,ay=0,az=0,aligned=false){
     if(!meshes[kind]){
-      const m=meshes[kind]=new T.InstancedMesh(shapes[kind],kind==='lamp'?glow:kind==='hoop'?halo:material,capacity);
+      const m=meshes[kind]=new T.InstancedMesh(shapes[kind],kind==='lamp'?glow:kind==='hoop'?halo:finishes[kind]||material,capacity);
       m.frustumCulled=false;
       m.castShadow=kind!=='lamp'&&kind!=='hoop';
       m.receiveShadow=staticBatch;
@@ -302,66 +316,115 @@ export function creature(kit,e,p,time,reduced,dt=0){
   const uniform=livery[e.typeKey];
   const coat=uniform?uniform[0]:ape?0x593322:ghost?0x194b52:bow?0x25445c:guard?0x176879:tank?0x43495b:0x382939;
   const accent=uniform?uniform[1]:ghost?0x54cfbb:bow?0x337c94:guard?0x20999c:ape?red:brute?0x8d2a1b:0xab6c2e;
-  const hip=(ghost?35:ape?36:brute?41:43)-move*(2.4-1.3*cos(phase*2+.45))-wind*5-attack*3;
-  const broad=tank?1.27:brute?1.13:bow?.78:ape?.89:.92;
-  const twist=(bow?-.3:ape?.18:.12)+.19*walk+(bow?-.55:.55)*wind-.62*attack;
+  const hip=(ghost?35:ape?35:tank?38:brute?41:bow?48:43)-move*(2.4-1.3*cos(phase*2+.45))-wind*5-attack*3;
+  const broad=tank?1.46:brute?1.13:bow?.78:ape?.89:.92;
+  // Keep the string drawn until the simulation actually releases the shot.
+  const draw=bow&&e.isAttacking?(e.shotFired?attack:ease(swing/Math.max(.1,at-.12))):0;
+  const twist=bow?-.38-.44*draw+.1*walk:(ape?.18:.12)+.19*walk+.55*wind-.62*attack;
   if(!ghost){
     for(const s of sides){
       const cycle=phase/(2*PI)+(s<0?.5:0);
       const rise=clearance(cycle)*move*9;
       const z=footfall(cycle,stride)*move-s*((1-move)*5+attack*7);
       const ankle=4+rise,dy=hip-ankle;
-      const length=Math.hypot(dy,z),bend=Math.sqrt(Math.max(0,((ape?18:21)**2-.25*length*length)));
+      const length=Math.hypot(dy,z),bend=Math.sqrt(Math.max(0,((ape?18:bow?23.5:21)**2-.25*length*length)));
       const kneeZ=.5*z+bend*dy/length,kneeY=.5*(ankle+hip)+bend*z/length;
-      const x=(brute?10:7.5)*s,thick=brute?1.22:1;
+      const x=(tank?12:brute?10:bow?6.5:7.5)*s,thick=tank?1.52:brute?1.22:bow?.85:1;
       b('sleeve',coat,.68*x,hip+2,0,x,kneeY,kneeZ,5.7*thick);
       b('sleeve',ink,x,kneeY,kneeZ,x,ankle,z,3.65*thick);
-      o('shell',ape?0x76442d:0x625042,x,kneeY,kneeZ+1,4.4*thick,4,4.4);
+      o(tank&&kit.cast?'basalt':'shell',ape?0x76442d:0x625042,x,kneeY,kneeZ+1,4.4*thick,4,4.4);
       b('leaf',gold,x,kneeY+2,kneeZ+4.6,x,kneeY-6,kneeZ+3.1,1.9,.9);
       o('club',0x9c6a39,x,ankle+4.2,z,3.28*thick,1.5,3.28*thick);
-      o('shoe',ink,x,ankle,z+1.7,4.1*thick,4,7.6,.048*rise,s*.12);
+      o(tank&&kit.cast?'basalt':'shoe',ink,x,ankle,z+1.7,4.1*thick,4,7.6,.048*rise,s*.12);
     }
   }else for(let i=0;i<7;i++){
     const a=i*2*PI/7;
     b('lock',i%2?coat:0x327471,10*sin(a),hip,10*cos(a),18*sin(a)+breath*5,2,17*cos(a)-11,8,5);
   }
 
-  kit.push(0,hip,0,(ape?.24:.075)+move*.12-.21*wind+attack*.34,twist,.033*walk);
-  o('mail',uniform?coat:ape?0x83513b:tank?0x505964:coat,0,13,0,12.7*broad,15,9.5*broad);
-  o('club',ink,0,1,0,10.6*broad,5,8.3*broad);
-  o('shell',gold,0,1,8.2*broad,3.1,2.4,1.5,PI/2);
-  o('club',ape?coat:ink,0,27,1,5.4,10,5.4);
-  o('shell',accent,0,25,0,10*broad,4.2,8*broad);
-  for(let i=0;i<10;i++){
-    const a=(i+.5)*PI/5;
-    o('leaf',i%2?coat:accent,sin(a)*11*broad,-4,cos(a)*9.6*broad,
-      4,8+cos(a),1.6,-.38+walk*sin(a)*.22,a);
-  }
-  for(const s of sides){
-    // Two panels of overlapping lamellae with a split for the forward knee.
-    for(let j=0;j<4;j++){
-      const z=9.1*broad+1.4*j-walk*s*j*.77;
-      o('box',j===3?0x8b5e33:ink,s*(3.4+.51*j),-1-j*2.7,z,3.24,1.6,.63,-.36,.17*s,.1*s);
-      o('box',j%2?coat:accent,s*(3.4+.51*j),-.62-j*2.7,z+.42,2.92,1.15,.55,-.36,.17*s,.1*s);
+  kit.push(0,hip,0,(ape?.32:tank?.2:bow?.12:.075)+move*.12-.21*wind+attack*.34,twist,.033*walk);
+  const scout=bow&&kit.cast,stone=tank&&kit.cast;
+  if(scout){
+    // Low profile on the drawing side. Leave the bowstring path clear.
+    o('hide',0x835031,0,13,0,10,15,7.8);
+    o('brocade',coat,0,-5,0,12,9,9);
+    o('club',0x3c241d,0,2,0,9.6,4,8.2);
+    o('box',gold,1,2,8,2.2,1.56,.73);
+    o('silk',accent,0,26,0,10,4.8,8);
+    o('club',ink,0,30,0,4.6,9,4.5);
+    for(const s of sides){
+      const x=-15+breath*2+s*3,y=18+2*walk,z=-13-5*move;
+      b('silk',accent,-6,26,0,x,y,z,3,1.6);
+      b('silk',s>0?coat:accent,x,y,z,-24+3*walk,2+move*12+s*4,-27-9*move,3.3,1.5);
+      b('silk',coat,s*5,3,7,s*9,-17+walk*s*6,10,4,1.5);
     }
-    b('club',gold,0,4,8*broad,5*s*broad,14,9*broad,.68);
-    b('club',gold,5*s*broad,14,9*broad,9*s*broad,23,7.4*broad,.68);
-    for(let j=0;j<3;j++)
-      o('shell',j===1?0x78522d:accent,(13-j)*s*broad,19+j*3,0,6.4*broad,4.8,7.4,0,0,-s*.23);
-    for(let i=0;i<3;i++)o('orb',gold,(10+i*2.7)*s*broad,19,6.9-i*.4,.78,.75,.68);
-    if(brute)b('horn',bone,s*13*broad,23,0,s*22*broad,34,-3,2.8);
-    b('leaf',accent,s*6,23,-5,s*(12+breath*2),5+move*13,-21-7*move,4,1.2);
+    o('shell',0x7a4724,10,21,0,6.7,5,6);
+  }else if(stone){
+    const slate=uniform?coat:0x706c62;
+    o('basalt',slate,0,14,0,19,16,13);
+    o('club',ink,0,0,0,14,6,11);
+    for(const side of sides){
+      o('basalt',slate,side*19,24+breath,0,10.6,11.5,14.3,0,0,-side*.23);
+      o('basalt',0x48514a,side*21,33+breath,-1,8,4,11,0,0,-side*.19);
+      b('basalt',slate,side*8,1,0,side*12,-10,0,6,9);
+      b('club',0xb48141,side*14,21,11,side*4,11,14,1.1);
+      for(let j=0;j<3;j++)o('rock',0x576238,side*(17+4*j),37-j+breath,5-j*4,4,2.7,5);
+    }
+    o('orb',ink,0,14,13,7,7,2);
+    o('hoop',gold,0,14,15,6,6,1);
+    o('lamp',0xff9e35,0,14,16,2.4,4,1);
+  }else if(ape&&kit.cast){
+    o('mane',coat,0,13,0,12,16,8.2);
+    o('pelt',0x9f6241,0,13,7.75,7.5,10.5,3.65);
+    o('brocade',accent,0,-2,0,13,6,10,0,0,-.12);
+    o('club',0xb78540,0,1,0,10,2,9.3,0,0,-.12);
+    for(const s of sides){
+      b('silk',accent,-7,1,4,-17+s*3,-13+walk*s*4,-12,3,1);
+      for(let j=0;j<4;j++)b('lock',j%2?coat:0x784129,s*6,26,-3,s*(14+j),27-3*j,-11,4);
+    }
+  }else if(ghost&&kit.cast){
+    o('brocade',coat,0,13,0,13,17,10);
+    for(const s of sides){
+      b('silk',accent,s*8,25,4,-s*4,3,9,2.4,1.3);
+      b('silk',coat,s*12,23,-4,s*28,-7+breath*4,-10,8,3);
+    }
+  }else{
+    o('mail',uniform?coat:ape?0x83513b:tank?0x505964:coat,0,13,0,12.7*broad,15,9.5*broad);
+    o('club',ink,0,1,0,10.6*broad,5,8.3*broad);
+    o('shell',gold,0,1,8.2*broad,3.1,2.4,1.5,PI/2);
+    o('club',ape?coat:ink,0,27,1,5.4,10,5.4);
+    o('shell',accent,0,25,0,10*broad,4.2,8*broad);
+    for(let i=0;i<10;i++){
+      const a=(i+.5)*PI/5;
+      o('leaf',i%2?coat:accent,sin(a)*11*broad,-4,cos(a)*9.6*broad,
+        4,8+cos(a),1.6,-.38+walk*sin(a)*.22,a);
+    }
+    for(const s of sides){
+      // Two panels of overlapping lamellae with a split for the forward knee.
+      for(let j=0;j<4;j++){
+        const z=9.1*broad+1.4*j-walk*s*j*.77;
+        o('box',j===3?0x8b5e33:ink,s*(3.4+.51*j),-1-j*2.7,z,3.24,1.6,.63,-.36,.17*s,.1*s);
+        o('box',j%2?coat:accent,s*(3.4+.51*j),-.62-j*2.7,z+.42,2.92,1.15,.55,-.36,.17*s,.1*s);
+      }
+      b('club',gold,0,4,8*broad,5*s*broad,14,9*broad,.68);
+      b('club',gold,5*s*broad,14,9*broad,9*s*broad,23,7.4*broad,.68);
+      for(let j=0;j<3;j++)
+        o('shell',j===1?0x78522d:accent,(13-j)*s*broad,19+j*3,0,6.4*broad,4.8,7.4,0,0,-s*.23);
+      for(let i=0;i<3;i++)o('orb',gold,(10+i*2.7)*s*broad,19,6.9-i*.4,.78,.75,.68);
+      if(brute)b('horn',bone,s*13*broad,23,0,s*22*broad,34,-3,2.8);
+      b('leaf',accent,s*6,23,-5,s*(12+breath*2),5+move*13,-21-7*move,4,1.2);
+    }
+    o('shell',gold,0,13,9.6*broad,2.8,1.4,3,PI/2);
+    o('orb',ink,0,13,10.7*broad,1.65,1.85,.6);
   }
-  o('shell',gold,0,13,9.6*broad,2.8,1.4,3,PI/2);
-  o('orb',ink,0,13,10.7*broad,1.65,1.85,.6);
   if(bow&&kit.cast){
     // Back quiver, fletching and crossed baldric stay with the rib cage.
-    b('sleeve',0x5d2d1e,3,2,-9,-13,31,-10,4);
-    b('club',gold,-12,29,-10,-13,31,-10,4.3);
+    b('sleeve',0x5d2d1e,3,2,-9,-15,31,-12,4);
+    b('club',gold,-14,29,-12,-15,31,-12,4.3);
     b('club',0x7b3e22,-9,25,5,8,2,6,1.55);
     for(let i=-1;i<=1;i++){
-      b('club',bone,-12,29,-10,-18+4*i,42-i*i*3,-11,.55);
-      b('leaf',i?accent:0xac3929,-16+3*i,36-i*i*3,-11,-19+4*i,45-i*i*3,-11,1.6);
+      b('club',bone,-14,29,-12,-22+4*i,45-i*i*3,-14,.55);
+      b('leaf',i?accent:0xac3929,-19+3*i,38-i*i*3,-14,-23+4*i,48-i*i*3,-14,1.6);
     }
   }
   if(ape){
@@ -372,16 +435,34 @@ export function creature(kit,e,p,time,reduced,dt=0){
       x=X;y=Y;z=Z;
     }
   }
-  kit.push(0,(ape?32:34)+.38*breath,ape?5:2,-.17-.11*move+.19*attack,-.78*twist,0,
+  kit.push(0,(ape?32:34)+.38*breath,ape?5:tank?8:2,(tank?-.12:bow?-.03:-.17)-.11*move+.19*attack,-.78*twist,0,
     ape?.72:tank?.7:.605);
-  o(ape?'pelt':'mask',ape?coat:ink,0,0,0,10.7,13,11.5);
+  if(scout){
+    o('portrait',0xc5885c,0,0,0,10,13,11.6);
+    o('hide',coat,0,-5,3,10.4,8,10);
+    o('straw',0xd39b4a,0,12,-1,22,9,21,-.05,0,-.115);
+    o('club',accent,0,15,-1,9,2.4,9);
+    b('leaf',accent,-7,13,1,-20,28,-10,3.6,1.7);
+    b('leaf',red,-7,14,1,-14,27,-13,2.3,1.4);
+    for(const s of sides){
+      b('club',0x69401c,s*15,6,4,s*6,-10,9,.8);
+      b('lock',ink,s*9,5,1,s*11,-9,-2,2.2);
+    }
+  }else if(stone){
+    o('basalt',0x958879,0,-1,0,13,14,13);
+    o('basalt',0x514f4b,0,8,0,16,5,14);
+    o('box',ink,0,1,12,10,3.5,2);
+    o('box',0xb18c56,0,-2,14,2.6,5,2);
+    o('box',ink,0,-9,11,7,1,1.8);
+    o('leaf',gold,0,9,13,4,6,2);
+  }else o(ape?'pelt':'mask',ape?coat:ink,0,0,0,10.7,13,11.5);
   if(ape){
     o('visage',0xc07951,0,-2,7,9,8,5);
     o('orb',0xd59866,0,-5,12,6.4,4.5,4);
     o('orb',0x271816,0,-3,15,3.5,1.5,1);
     o('orb',ink,0,-6,15,4,.55+attack,1.3);
     for(let i=-3;i<=3;i++)b('lock',i%2?0x432519:0x78422e,i*2,7,1,i*3.5,18-Math.abs(i)*2,-16+walk*3,3.7);
-  }else{
+  }else if(!scout&&!stone){
     o('helm',tank?0x677385:coat,0,11,-1,14,9,14);
     o('club',gold,0,5,-1,13.8,1.4,14);
     o('leaf',gold,0,11,11,2.7,7,2,-.48);
@@ -392,52 +473,67 @@ export function creature(kit,e,p,time,reduced,dt=0){
     if(ape){
       o('orb',0x9f5235,s*11,0,2,3,5,2.5);
       for(let i=0;i<4;i++)b('lock',i%2?coat:0x844728,s*9,4-i*3,6,s*(17-i),-i*5,-3,4);
-    }else{
-      o('leaf',accent,s*12,-2,1,3,10,6,.2,0,.25*s);
+    }else if(!stone){
+      if(!scout)o('leaf',accent,s*12,-2,1,3,10,6,.2,0,.25*s);
       if(e.typeKey==='ngp_frost_hare')b('lock',accent,s*6,14,0,s*11,37,-7,3.5);
       else if(e.typeKey==='campaign_thorn_spirit'){
         b('horn',coat,s*8,12,0,s*14,27,-4,2.4);
         b('leaf',accent,s*11,18,0,s*20,27,2,3);
       }
       else if(!bow)b('horn',guard?gold:bone,s*9,11,0,s*18,23,-4,3.6);
-      else for(let i=0;i<3;i++)b('leaf',i%2?gold:accent,s*10,5,1,s*(21-i*2),15-i*4,-9,3);
+      else if(!scout)for(let i=0;i<3;i++)b('leaf',i%2?gold:accent,s*10,5,1,s*(21-i*2),15-i*4,-9,3);
     }
-    const eye=ape?12:11.5;
+    if(stone){
+      o('lamp',0xffa342,s*6,1,14,3.8,1,1,0,0,s*.17);
+      continue;
+    }
+    const eye=ape?12:scout?10.45:11.5;
     o('orb',ink,s*4.6,1,eye,4,2.4,1.35,0,0,s*.34);
     o('lamp',ghost||guard?0x76fff2:0xffad42,s*4.6,1,eye+1.1,2.5,.83,1,0,0,s*.34);
-    b('leaf',ape?coat:gold,s*.8,2,eye+1,s*10,5,eye-2,1.5);
+    b('leaf',ape||scout?ink:gold,s*.8,2,eye+1,s*10,5,eye-2,1.5);
   }
   kit.pop();
 
+  const aimX=bow?-sin(twist):0,aimZ=bow?cos(twist):0;
+  const bowX=9+4*draw,bowY=10+11*draw,bowZ=20+8*draw;
+  const span=13+18*draw;
+  const nockX=bowX-aimX*span,nockZ=bowZ-aimZ*span;
   for(const s of sides){
     const x=s*12*broad,drive=s===1||brute?attack:0;
-    const hx=bow?(s>0?12:-2-wind*6):x+s*(3-drive*6);
-    const hy=bow?(s>0?10:6)+wind*(s>0?8:12):(ape?-6:s<0?-5:-1)+wind*(s>0?31:6)+drive*13;
-    const hz=bow?(s>0?22+wind*7:17-wind*13):9-walk*s*10+drive*20;
-    const ex=x+s*(4+wind*4),ey=7+wind*9+drive*6,ez=-walk*s*6-wind*9+drive*14-2;
-    const r=brute?5.3:ape?3.8:3.35;
-    b('sleeve',coat,x,22,0,ex,ey,ez,r*1.17);
+    const hx=bow?(s>0?bowX:nockX):x+s*(3-drive*6);
+    const hy=bow?bowY:(ape?-6:s<0?-5:-1)+wind*(s>0?31:6)+drive*13;
+    const hz=bow?(s>0?bowZ:nockZ):9-walk*s*10+drive*20;
+    const ex=bow?x+s*(6-3*draw):x+s*(4+wind*4);
+    const ey=bow?9+(s>0?10:15)*draw:7+wind*9+drive*6;
+    const ez=bow?(s>0?10+4*draw:-1-6*draw):-walk*s*6-wind*9+drive*14-2;
+    const r=tank?6.6:brute?5.3:ape?4.25:bow?3.12:3.35;
+    b(stone?'basalt':ape&&kit.cast?'pelt':'sleeve',coat,x,22,0,ex,ey,ez,r*1.17);
     o('orb',coat,ex,ey,ez,r*.87,r*.87,r*.87);
-    b('sleeve',ink,ex,ey,ez,hx,hy,hz,r);
+    b(stone?'basalt':'sleeve',ape?0xa7835a:ink,ex,ey,ez,hx,hy,hz,r);
     b('club',gold,ex,ey,ez,ex*.84+hx*.16,ey*.84+hy*.16,ez*.84+hz*.16,r*1.03);
     o('orb',ape?coat:ink,hx,hy,hz,r*.89,r,r*.94);
     if(tank){
-      o('shell',0x61544e,hx,hy,hz,7.9,8,8.1,PI/2);
+      o(stone?'basalt':'shell',0x61544e,hx,hy,hz,9.4,10,9.7,PI/2);
       for(let i=-1;i<=1;i++)o('rock',gold,hx+3*i,hy+2,hz+5.5,1.8,3,2);
-      o('lamp',0xffa548,hx,hy,hz+6.6,1.2,4,1.6);
+      o('lamp',0xffa548,hx,hy,hz+9,1.2,4,1.6);
     }else for(let j=-1;j<=1;j++)
       o('orb',ape?0x8b5433:0x574335,hx+j*r*.4,hy+.1,hz+.74*r,r*.26,r*.53,r*.35);
     if(s<0||tank)continue;
     if(bow){
-      if(kit.cast)o('bow',0x99532e,hx,hy,hz-5,1.8,24,4.9);
+      // The grip, both tips and the arrow are in the same local plane.
+      const tx=hx-5*aimX,tz=hz-5*aimZ;
+      if(kit.cast)o('bow',0x99532e,tx,hy,tz,1.55,24,4.9,0,-twist);
       for(const side of sides){
         if(!kit.cast){
           b('club',gold,hx,hy,hz,hx,hy+side*13,hz+3,1.4);
-          b('club',coat,hx,hy+side*13,hz+3,hx,hy+side*24,hz-5,1.25);
+          b('club',coat,hx,hy+side*13,hz+3,tx,hy+side*24,tz,1.25);
         }
-        b('club',bone,hx,hy+side*24,hz-5,-2-wind*6,6+wind*12,17-wind*13,.45);
+        b('club',bone,tx,hy+side*24,tz,e.shotFired?tx:nockX,hy,e.shotFired?tz:nockZ,.29);
       }
-      if(!e.shotFired)b('spike',bone,-2-wind*6,6+wind*12,17-wind*13,hx+4,hy,hz+14,1.1);
+      if(!e.shotFired){
+        b('club',bone,nockX,hy,nockZ,nockX+aimX*35,hy,nockZ+aimZ*35,.43);
+        b('spike',gold,nockX+aimX*34,hy,nockZ+aimZ*34,nockX+aimX*39,hy,nockZ+aimZ*39,1.5);
+      }
     }else{
       kit.push(hx,hy,hz,.28-wind*.99+attack*1.69,0,-.21);
       o('club',ape?0x814326:ink,0,4,0,1.54,62,1.54);
@@ -452,5 +548,5 @@ export function creature(kit,e,p,time,reduced,dt=0){
     }
   }
   kit.pop();
-  return (ghost?102:ape?85:93)*size;
+  return (ghost?102:ape?85:bow?102:93)*size;
 }

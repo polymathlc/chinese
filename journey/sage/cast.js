@@ -30,7 +30,7 @@ export async function loadCast(){
     geometry.name=name;
     shapes[name]=geometry;
   }
-  for(const name of 'bow box club helm horn leaf lock mail mask orb pelt rock scalehide shell shoe sleeve spike visage'.split(' '))
+  for(const name of 'straw cuirass mane silk brocade basalt portrait tide hide bow box club helm horn leaf lock mail mask orb pelt rock scalehide shell shoe sleeve spike visage'.split(' '))
     if(!shapes[name])throw Error('Missing cast part '+name);
   const v=doc.bufferViews[doc.images[0].bufferView];
   const bytes=new Uint8Array(data,base+v.byteOffset,v.byteLength);
