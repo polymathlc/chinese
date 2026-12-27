@@ -1,6 +1,7 @@
 import {loadCast} from './cast.js';
 import * as T from './three.min.js';
 import {drawMyth,identity} from './myths.js';
+import {createFracture} from './stone.js';
 import {createEffects} from './effects.js';
 import {createHero} from './hero.js';
 import {batch,creature} from './creatures.js';
@@ -41,7 +42,7 @@ export async function createStage(canvas){
     throw error;
   }
   const soft=radial(),ground=courtyard(scene,soft),kit=batch(scene,3600);
-  const effects=createEffects(scene,kit);
+  const effects=createEffects(scene,kit),fracture=createFracture(scene,kit,soft);
   const shadows=new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({
     map:soft,color:0x080615,transparent:true,opacity:.94,depthWrite:false
   }),96);
@@ -64,7 +65,8 @@ export async function createStage(canvas){
   let zoomFactor=1.12,previousTime=-1,quality=1,lastFrame=0,slow=0;
   let lastPlayerForm='',changedAt=-2,previousChamber,trailChapter;
   const api={depth,focus,renderer,hero,seen,models,drawn:effects.drawn,active:false,zoom:()=>zoomFactor,
-    hide(){surface.hidden=true;api.active=false;trail.length=0;},
+    clearFracture(){fracture(null)},
+    hide(){fracture(null);surface.hidden=true;api.active=false;trail.length=0;},
     render({w,h,x,y,zoom,p,state,time,aim,foes,floor,shot,contact,paused,clones,spells,missiles,guardian,kite,loot,gourd}){
       const dt=paused?0:Math.max(0,Math.min(.05,time-previousTime));
       // Keep the last GPU image while a question or menu owns the screen.
@@ -96,7 +98,8 @@ export async function createStage(canvas){
       const sx=Math.round(p.x/32)*32,sz=Math.round(p.y/32)*32;
       key.position.set(sx-720,1300,sz+670);
       key.target.position.set(sx,0,sz);
-      ground(floor,time,state.reducedMotion);
+      const mark=fracture(p,time,state.chamberIndex,state.reducedMotion);
+      ground(floor,time,state.reducedMotion,mark);
       shadows.count=0;
       shadow(p.x,p.y,35);
       ring.position.set(p.x,1.4,p.y);
@@ -110,18 +113,23 @@ export async function createStage(canvas){
       }
       hero.root.visible=!form;
       hero.staff.visible=!form||!!shot;
-      const pose=hero.pose(p,state,time,dt,aim,shot,contact);
+      const pose=hero.pose(p,state,time,dt,aim,shot,contact,mark);
       api.pose=pose;
+      const wind=p.staffArt?.id==='pull',slam=p.staffArt?.id==='stun';
       shine.visible=(!form&&pose.reach>.05)||!!shot;
       let tint=0xffcd55;
       if(form)tint=drawMyth(kit,form,p,p,time,dt,aim,state.reducedMotion);
       api.form=form||'wukong';
       ring.material.color.setHex(p.isAwakened?0xff793a:tint);
-      shine.material.color.set(p.staffArt?.color||0xffaa27);
+      shine.material.color.set(slam?0xffbd53:p.staffArt?.color||0xffaa27);
       shine.position.copy(pose.tip);
       shine.scale.setScalar(shot?49:84*pose.reach);
       if(dt>0){
-        if(shine.visible&&!state.reducedMotion)trail.push({t:time,point:pose.tip.clone(),hand:pose.grip.clone()});
+        // Only paint the descending strike. Replaying the lift out of the
+        // crater would leave a second apparent contact in the air.
+        const stroke=!slam||(p.staffArt.time>.23&&!p.staffArt.hits);
+        if(shine.visible&&stroke&&!state.reducedMotion)
+          trail.push({t:time,point:pose.tip.clone(),hand:pose.grip.clone(),wind,slam});
         while(trail.length&&time-trail[0].t>.115)trail.shift();
       }
       seen.clear();models.clear();bars.length=0;
@@ -149,7 +157,7 @@ export async function createStage(canvas){
         if(e.isBoss)effects.warning(e);
         if(!e.isSubdued&&!e.isDying)effects.status(e);
       }
-      effects.staff(p,loot);
+      effects.staff(p,loot,mark,pose.tip);
       if(gourd.glow>0){
         for(let i=0;i<3;i++)effects.arc(p.x,p.y,44-i*6,(.7-gourd.glow)*126+i*11,0x54ffa7,gourd.glow,7,0,2*PI,23);
       }
@@ -202,7 +210,8 @@ export async function createStage(canvas){
         const a=trail[i-1],b=trail[i];
         if(a.point.distanceToSquared(b.point)>190**2)continue;
         for(const j of [.35,.86,.98]){
-          ctx.fillStyle='rgba(255,155,44,'+(i/trail.length*j*.53)+')';
+          const fade=b.slam?Math.max(0,1-(previousTime-b.t)/.09):1;
+          ctx.fillStyle=(b.wind?'rgba(95,220,212,':'rgba(255,155,44,')+(i/trail.length*j*.53*fade)+')';
           ctx.beginPath();line(a.point,j,a.hand);line(a.point,1,a.hand);
           line(b.point,1,b.hand);line(b.point,j,b.hand);ctx.fill();
         }

@@ -1954,6 +1954,7 @@ function createStaffArts() {
   const available=()=>wukong()&&gameState.hasStarted&&!gameState.chamberCleared&&!gameState.isStoryChamber;
   const target=e=>e.alive&&!e.isDying&&!e.isAlly&&!e.isSubdued;
   function chamber(){
+    window.sageStage?.clearFracture?.();
     queued=null;
     player.staffArt=null;player.order=null;
     Object.assign(gourd,{charges:1,cd:0,kills:0,glow:0,bossRefill:false});

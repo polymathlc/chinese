@@ -77,7 +77,7 @@ export async function createHero(scene){
   const grip=vec(), tip=vec(), axis=vec(), target=vec(), idle=vec();
   let heading=0,stride=0,pace=0,lag=0,lagSpeed=0,settle=0,landing=0;
   const lastPosition=vec();
-  function pose(p,state,time,dt,aim,flying,contact){
+  function pose(p,state,time,dt,aim,flying,contact,mark){
     const b=bones, reduced=state.reducedMotion;
     if(reduced)time=0; // Stop idle tail and silk oscillation as well as secondary wind.
     const art=p.staffArt,whirl=art?.id==='spin',quake=art?.id==='stun',pull=art?.id==='pull';
@@ -85,7 +85,13 @@ export async function createHero(scene){
     const recover=art?smooth((art.duration-art.time)/(whirl?.17:pull?.23:.28)):0;
     const power=charge*recover;
     const turns=whirl?clamp((art.time-art.wind)/1.2)*6*PI:0;
-    const jump=quake?sin(PI*charge):0;
+    // Plant, hoist, then accelerate the ferrule into the courtyard.
+    const phase=art?clamp(art.time/art.wind):0;
+    const fall=quake?smooth((phase-.61)/.39):0;
+    const jump=quake?smooth(phase/.59)*(1-fall):0;
+    const brace=quake?fall*smooth((art.duration-art.time)/.20):0;
+    const draw=pull?smooth((art.time-art.wind)/.37):0;
+    const coil=pull?(1-draw)*charge:0;
     const speed=Math.hypot(p.vx,p.vy);
     const attack=p.isAttacking, mode=p.activeRuyiContactProfile?.mode;
     const spin=mode==='ring',slam=mode==='slam',thrust=mode==='thrust';
@@ -120,7 +126,7 @@ export async function createHero(scene){
     lag+=lagSpeed*dt;
     // Let the hips settle under the slam. Contact and active frames
     // still come exclusively from the simulation.
-    const weight=quake?power:slam?strike:0;
+    const weight=quake?brace:slam?strike:0;
     if(dt){
       landing+=((reduced?0:weight)-landing)*(1-Math.exp(-dt*30));
       settle+=(landing-settle)*(1-Math.exp(-dt*12));
@@ -145,29 +151,37 @@ export async function createHero(scene){
     b.armR.rotation.set(.39*walk-.84*strike-.95*release-.48*cast-.63*load,-.18-.65*strike,.055+.36*load);
     b.foreR.rotation.set(.46+.26*pace+.68*strike-.92*load-.37*cast,-.08-.31*strike,.23);
     b.handR.rotation.x=-.95*reach;
-    const crouch=power*(pull?.06:.58);
+    const crouch=quake?.72*brace:pull?.41*coil:.58*power;
     b.pelvis.position.y-=crouch;
     if(art){
       // Load the back leg, turn the hips before the shoulders, and let the
       // staff follow through at the same instants used by the damage pulses.
       const sweep=reduced?0:turns;
       root.rotation.y-=sweep;
-      b.pelvis.position.y+=jump*3.5;
+      b.pelvis.position.y+=jump*(reduced?0:1.17);
       b.pelvis.rotation.y+=power*(whirl?-.35:.26);
-      b.chest.rotation.x+=quake?-.42*jump+.76*power:pull?-.28*power:.13*power;
+      b.chest.rotation.x+=quake?-.36*jump+.72*brace:pull?.26*coil-.21*draw*power:.13*power;
       b.chest.rotation.y+=whirl?power*(.45+.22*sin(sweep)):-.25*power;
+      if(pull&&!reduced){
+        const torque=1.18*coil-.62*draw*power;
+        b.pelvis.rotation.y+=torque*.48;
+        b.chest.rotation.y+=torque*.75;
+        b.head.rotation.y-=torque*.68;
+        b.silk.rotation.y+=torque*.68;
+        b.tail.rotation.y-=torque*.85;
+      }
       b.head.rotation.x-=.24*power;
-      b.armR.rotation.x-=quake?2.64*jump+.95*power:power*(pull?2.3:1.24);
-      b.armR.rotation.z+=power*(whirl?.84:.24);
+      b.armR.rotation.x-=quake?2.65*jump+1.03*brace:pull?1.32*power+.39*coil:power*1.24;
+      b.armR.rotation.z+=pull?.88*coil+.18*power:power*(whirl?.84:.24);
       b.foreR.rotation.x-=.78*power;
-      b.armL.rotation.x-=jump*2.44+power*(pull?1.72:.9);
+      b.armL.rotation.x-=jump*2.16+(quake?brace:pull?1.14*power+.51*coil:.9*power);
       b.armL.rotation.z-=power*(pull?1.2:.81);
       b.tail.rotation.y+=whirl?power*1.3:jump;
       b.silk.rotation.y-=power*(whirl?1.36:.6);
     }
     for(const s of [-1,1]){
       poseLeg(b,s<0?'L':'R',s,stride+(s<0?.5:0),pace,stance-crouch,
-        drive-.26*load,strike+.76*power,flip+jump);
+        drive-.26*load,strike+.76*power,flip+(reduced?0:jump*.4));
     }
     // The crown tips flex behind a turn while the free end of the scarf
     // rolls along its length. The circlet and neck stay rigid.
@@ -195,14 +209,29 @@ export async function createHero(scene){
     if(art){
       const a=art.angle+(reduced?0:turns);
       if(whirl)target.set(p.x+cos(a)*art.radius,49+13*sin(turns),p.y+sin(a)*art.radius);
-      else if(quake)target.set(p.x+cos(a)*84,3,p.y+sin(a)*84);
-      else target.set(p.x+cos(a)*70,176,p.y+sin(a)*70);
+      else if(quake){
+        if(mark?.art===art)target.set(mark.x,2-16*mark.depth,mark.z);
+        else target.set(p.x+cos(a)*84,2,p.y+sin(a)*84);
+      }else{
+        // A broad hook narrows to the chest as the victims arrive.
+        const hook=a+(reduced?0:-1.48+draw*3.54),radius=82+116*coil;
+        target.set(p.x+cos(hook)*radius,50+72*draw,p.y+sin(hook)*radius);
+      }
       target.sub(grip);
       const d=target.length();
-      const strength=quake?smooth((charge-.52)/.48)*recover:power;
-      if(jump)axis.lerp(idle.set(-cos(a),.92,-sin(a)).normalize(),jump).normalize();
-      axis.lerp(target.normalize(),strength).normalize();
-      front+=(d-front)*strength+58*jump;
+      if(quake){
+        const hoist=smooth(phase/.59),down=clamp((phase-.6)/.4);
+        const pitch=2.02+(Math.asin(target.y/d)-2.02)*down**1.8;
+        const yaw=Math.atan2(target.z,target.x);
+        const release=1-smooth((art.duration-art.time)/.2);
+        const angle=pitch+(PI/2-pitch)*release;
+        axis.lerp(target.set(cos(yaw)*cos(angle),sin(angle),sin(yaw)*cos(angle)),
+          hoist*(1-release*release)).normalize();
+        front+=(d-front)*brace+74*jump;
+      }else{
+        axis.lerp(target.normalize(),power).normalize();
+        front+=(d-front)*power;
+      }
     }
     if(flying){
       staff.position.set(flying.x,48,flying.y);

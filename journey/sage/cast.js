@@ -7,7 +7,12 @@ export function currentCast(){return cast}
 
 export async function loadCast(){
   if(cast)return;
-  const response=await fetch(new URL('./cast.glb',import.meta.url),{signal:AbortSignal.timeout(6000)});
+  cast=await readPack(new URL('./cast.glb',import.meta.url),
+    'straw cuirass mane silk brocade basalt portrait tide hide bow box club helm horn leaf lock mail mask orb pelt rock scalehide shell shoe sleeve spike visage');
+}
+
+export async function readPack(url,required){
+  const response=await fetch(url,{signal:AbortSignal.timeout(6000)});
   if(!response.ok)throw Error('Cast HTTP '+response.status);
   const data=await response.arrayBuffer(),header=new DataView(data);
   const n=header.getUint32(12,true),base=28+n;
@@ -30,7 +35,7 @@ export async function loadCast(){
     geometry.name=name;
     shapes[name]=geometry;
   }
-  for(const name of 'straw cuirass mane silk brocade basalt portrait tide hide bow box club helm horn leaf lock mail mask orb pelt rock scalehide shell shoe sleeve spike visage'.split(' '))
+  for(const name of required.split(' '))
     if(!shapes[name])throw Error('Missing cast part '+name);
   const v=doc.bufferViews[doc.images[0].bufferView];
   const bytes=new Uint8Array(data,base+v.byteOffset,v.byteLength);
@@ -40,5 +45,5 @@ export async function loadCast(){
   map.flipY=false;
   map.colorSpace=T.SRGBColorSpace;
   map.needsUpdate=true;
-  cast={shapes,map};
+  return {shapes,map};
 }

@@ -78,6 +78,7 @@ export function courtyard(scene,soft){
   kit.flush();
   const material=new T.MeshLambertMaterial({color:0xa3a1aa});
   const floor=new T.Mesh(new T.PlaneGeometry(2400,1800),material);
+  floor.name='courtyard';
   floor.rotation.x=-PI/2;
   floor.receiveShadow=true;
   scene.add(floor);
@@ -131,10 +132,52 @@ export function courtyard(scene,soft){
   motes.setAttribute('position',new T.BufferAttribute(pos,3));
   const swarm=new T.Points(motes,new T.PointsMaterial({map:soft,size:7,color:0xffb854,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
   scene.add(swarm);
-  return (image,time,reduced)=>{
+  const dent=dentFloor(floor);
+  return (image,time,reduced,mark)=>{
+    dent(mark);
     setFloor(image);
     swarm.visible=!reduced;
     swarm.position.set(44*sin(time*.3),23*cos(time*.7),34*sin(time*.8));
     for(const {glow,s} of embers)glow.scale.setScalar(s*(168+(reduced?0:14*sin(time*5+glow.position.z))));
+  };
+}
+
+// Concentrate the floor subdivisions under the strike, stretching the four
+// outer strips to the arena boundary. UVs remain fixed in world space.
+function dentFloor(floor){
+  const grid=40,plane=new T.PlaneGeometry(2400,1800,grid,grid);
+  const {position,uv}=plane.attributes;
+  const shade=new T.BufferAttribute(new Float32Array(position.count*3).fill(1),3);
+  plane.setAttribute('color',shade);
+  floor.geometry.dispose();
+  floor.geometry=plane;
+  floor.frustumCulled=false;
+  floor.material.vertexColors=true;
+  let previous,depth=0;
+  const limit=(n,v)=>Math.min(n,Math.max(-n,v));
+  return mark=>{
+    if(!previous&&!mark)return;
+    if(mark&&mark.depth===depth&&previous===mark)return;
+    depth=mark?.depth||0;
+    const center=mark||previous;
+    for(let i=0;i<position.count;i++){
+      const col=i%(grid+1),row=Math.floor(i/(grid+1));
+      const x=col===0?-1200:col===grid?1200:limit(1200,center.x+(col-grid/2)*7);
+      const z=row===0?-900:row===grid?900:limit(900,center.z+(row-grid/2)*7);
+      const dx=x-center.x,dz=z-center.z,a=Math.atan2(dz,dx);
+      const d=Math.hypot(dx,dz)/(1+.066*sin(5*a)+.052*cos(9*a));
+      const split=sin(a*11+.8*sin(d*.12)+sin(a*5))>.81;
+      const basin=Math.max(0,1-(d/75)**2);
+      const lip=Math.max(0,1-Math.abs(d-78)/20);
+      const chip=Math.max(0,1-d/111)*(split?1:.04)*(.6+.4*cos(17*i));
+      const h=depth*(-25*basin+lip*(6+3*sin(83*i))-10*chip);
+      const value=1+depth*(lip*.64-.61*Math.sqrt(basin)-.60*chip);
+      position.setXYZ(i,x,-z,h);
+      uv.setXY(i,.5+x/2400,.5-z/1800);
+      shade.setXYZ(i,Math.max(.048,value),Math.max(.034,value-.13*depth*lip),Math.max(.027,value-.22*depth*lip));
+    }
+    position.needsUpdate=uv.needsUpdate=shade.needsUpdate=true;
+    plane.computeVertexNormals();
+    previous=mark;
   };
 }

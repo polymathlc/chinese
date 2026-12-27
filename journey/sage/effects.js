@@ -117,20 +117,88 @@ export function createEffects(scene,kit){
       }
     }
   }
-  function spiral(x,z,d,a,c,opacity){
-    const steps=quiet?12:32;
-    rgb.set(c);
-    for(let j=0;j<steps&&n+6<=limit;j++){
-      const u=j/steps,v=(j+1)/steps;
-      const r=d*(1-u*.85),R=d*(1-v*.85),A=a+u*1.82,B=a+v*1.82;
-      const X=x+r*cos(A),Z=z+r*sin(A),Y=6+u*u*97;
-      const U=x+R*cos(B),V=z+R*sin(B),H=6+v*v*97;
-      const dx=cos(A)*13,dz=sin(A)*13,ex=cos(B)*13,ez=sin(B)*13;
-      point(X,Y,Z,opacity);point(U,H,V,opacity);point(X-dx,Y+19,Z-dz,0);
-      point(X-dx,Y+19,Z-dz,0);point(U,H,V,opacity);point(U-ex,H+19,V-ez,0);
+  // Each gust unwinds from a narrow brush tip into a soft inner wake.
+  // Wind speed and curvature increase as the pull radius closes.
+  function gust(x,z,phase,distance,span,height,width,alpha,tint,bank){
+    rgb.set(tint);
+    let px,py,pz,qx,qy,qz,fade;
+    const count=34;
+    for(let i=0;i<=count&&n+6<=limit;i++){
+      const t=i/count,v=1-t,envelope=sin(PI*t);
+      const a=phase+span*t*(.61+.39*t),c=cos(a),s=sin(a);
+      const r=distance*(1-.79*t)+6*sin(3*a+bank);
+      const h=height*(.14+.86*t*t)+9*sin(2*a+bank)*envelope;
+      const w=width*envelope*(.82+.18*cos(a*4+bank));
+      const X=x+c*r,Z=z+s*r,Y=h+6;
+      const U=X-c*w,V=Z-s*w,H=Y+w*(.61+.51*cos(a+bank));
+      const opacity=alpha*envelope*(1-.24*v);
+      if(i){
+        point(px,py,pz,fade);point(X,Y,Z,opacity);point(qx,qy,qz,0);
+        point(qx,qy,qz,0);point(X,Y,Z,opacity);point(U,H,V,0);
+      }
+      px=X;py=Y;pz=Z;qx=U;qy=H;qz=V;fade=opacity;
     }
   }
-  function staff(p,loot){
+  function vortex(v,x,z,tip,u,f){
+    const t=clamp((v.time-v.wind)/.41),r=v.radius;
+    const d=70+(r-70)*(1-t)**2;
+    if(quiet){
+      arc(x,z,r,3,v.color,f*.74,3);
+      arc(x,z,72,5,v.color,u*f,6);
+      return;
+    }
+    const turn=v.angle-1.48+u*.98+t*(2.6+1.7*t);
+    const alpha=u*f;
+    // A few broken strokes mark the outer limit during anticipation only.
+    for(let i=0;i<3;i++){
+      const a=turn+i*tau/3;
+      arc(x,z,r,2,v.color,.58*(1-t)**3,2,a,a+1.45);
+    }
+    const size=r*(.57+.43*u)*(1-.67*t);
+    for(let i=0;i<3;i++){
+      const a=turn+[0,2.03,4.31][i],height=[115,39,77][i]*(.57+.43*u);
+      const span=[3.85,3.32,4.42][i],reach=size*(1-.079*i);
+      gust(x,z,a,reach,span,height,43,alpha*.43,0x21c9be,i);
+      gust(x,z,a,reach,span,height,7,alpha*.96,0xb4fff0,i);
+      gust(x,z,a+.045,reach+9,span*.88,height*.77,3,alpha*.69,0x80faff,i);
+      gust(x,z,a-.12,reach*.85,span*.81,height*1.16,3,alpha*.68,0xffcd71,i);
+    }
+    // Sweep up individual red maple leaves, grit and flecks of gold.
+    for(let i=0;i<39;i++){
+      const a=i*2.4+turn*(1+.12*sin(i*5));
+      const radius=(d-18)*(.58+.47*cos(i*13)**2);
+      const scale=alpha*(.68+.34*cos(i*17));
+      const h=4+u*(14+sin(i*91)**2*87)*(.25+.75*t);
+      const X=x+cos(a)*radius,Z=z+sin(a)*radius;
+      if(i%3===0)o('leaf',i%2?0xd44a20:0xffad3a,X,h,Z,4*scale,9*scale,1.6*scale,a*2,-a,a*.54);
+      else b('lamp',i%4?0xffca66:0x7afdfa,X,h,Z,X-sin(a)*scale*14,h+3,Z+cos(a)*scale*14,1.25*scale);
+    }
+    const pulse=1-clamp(t/.44);
+    arc(tip.x,tip.z,12,tip.y,v.color,alpha*pulse,8,0,tau,13);
+  }
+  function rupture(mark){
+    const {age:t,x,z}=mark;
+    if(t>=.85||quiet)return;
+    const f=1-clamp(t/.58);
+    const d=clamp(t/.32);
+    if(f>0){
+      arc(x,z,9+112*(1-(1-d)**3),7,0xffb258,f*.44,13,0,tau,18*(1-d));
+      arc(x,z,24,3,0xff8728,f**5,21,0,tau,84*f);
+      sparks(x,z,0xff9f32,1-f,155,9,25);
+      // Fissures open at the butt of the staff and fade from the center.
+      for(let i=0;i<11;i++){
+        let X=x,Z=z;
+        for(let j=1;j<=5;j++){
+          const a=i*2.4+.12*sin(7*i+2*j),r=(21+7*sin(5*i))*j*clamp(d*2.9);
+          const U=x+cos(a)*r,V=z+sin(a)*r;
+          b('lamp',j>3?0xff7535:0xf89940,X,3,Z,U,3,V,1.63*f*f*(1-j/7));
+          X=U;Z=V;
+        }
+      }
+    }
+  }
+  function staff(p,loot,mark,tip){
+    if(mark)rupture(mark);
     if(p.order){
       const {x,y,foe}=p.order;
       const size=foe?foe.radius+10:22;
@@ -150,7 +218,7 @@ export function createEffects(scene,kit){
     if(!v)return;
     const x=p.x,z=p.y,c=v.color,r=v.radius,u=clamp(v.time/v.wind);
     const f=clamp((v.duration-v.time)/.19),after=clamp((v.time-v.wind)/(v.duration-v.wind));
-    arc(x,z,r,3,c,f*.7,3);
+    if(v.id!=='pull')arc(x,z,r,3,c,f*.7,3);
     if(v.id==='spin'){
       const a=v.angle+(quiet?0:clamp((v.time-v.wind)/1.2)*6*PI);
       for(let j=0;j<3;j++){
@@ -163,36 +231,21 @@ export function createEffects(scene,kit){
         o('rock',0xac7953,x+cos(t)*d,28+30*sin(t+j)**2,z+sin(t)*d,3*f,4*f,6*f,t,t);
       }
     }else if(v.id==='pull'){
-      const d=r*(1-.8*after);
-      for(let j=0;j<8;j++){
-        const t=j*PI/4+(quiet?0:v.time*5);
-        spiral(x,z,d,t,c,u*f*.91);
-      }
-      seal(x,z,d,c,u*f,clock);
-      arc(x,z,54,5,c,u*f,36,0,tau,212);
+      vortex(v,x,z,tip,u,f);
+    }else if(!v.hits){
+      arc(x,z,r*u,3,c,u*.7,4);
+      const X=x+cos(v.angle)*84,Z=z+sin(v.angle)*84;
+      arc(X,Z,43-30*u,3,gold,u,5);
+      if(!quiet)arc(tip.x,tip.z,17*u,tip.y,gold,u,13,0,tau,19);
     }else{
-      const impact=v.time>=v.wind;
-      seal(x,z,r*(impact?1:u),c,f,.5);
-      if(!impact){
-        arc(x,z,57,3,c,u,24,0,tau,160*u);
-        return;
-      }
-      const h=sin(PI*after);
-      for(let i=0;i<12;i++){
-        const a=i*PI/6,dx=cos(a),dz=sin(a),d=r*(.76+.16*cos(i*5)),H=h*(36+14*sin(i*7));
-        b('spike',c,x,6,z,x+dx*d,8,z+dz*d,6*f);
-        o('rock',0x594550,x+dx*d,H*.4,z+dz*d,15*h,H,13*h,.34,a);
-        if(i%3===0)bolt(x+dx*d,3,z+dz*d,x+dx*d,163*h,z+dz*d,c);
-      }
-      arc(x,z,r,4,c,f,37,0,tau,102*h);
-      sparks(x,z,c,after,r,34,24);
+      arc(x,z,r,3,c,f*.55,8,0,tau,18*(1-after));
     }
   }
   function combatStatus(e){
     const x=e.x,z=e.y,r=e.radius;
     if(e.pullTime>0){
-      b('lamp',blue,e.pullX,24,e.pullY,x,28,z,2);
-      arc(x,z,r+10,6,blue,.65,8,0,tau,47);
+      const a=atan2(z-e.pullY,x-e.pullX);
+      arc(x,z,r+4,5,0x5af1de,.65,6,a-1.4,a+1.4,16);
     }
     if(e.stunTime>0){
       const y=r*3.2+24;
