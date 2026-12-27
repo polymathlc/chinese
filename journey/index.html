@@ -13713,6 +13713,9 @@
       if (checkpointStatus) checkpointStatus.innerText = checkpoint
         ? uiText(`💾 浏览器存档：${checkpoint.route === 'fengshen' ? '二郎封神录' : '西游'}第 ${checkpoint.chapter} 章开头`, `💾 Browser save: ${checkpoint.route === 'fengshen' ? 'Erlang Fengshen Chronicle' : 'Journey'}, Chapter ${checkpoint.chapter}`)
         : uiText('按 [Esc] 可在战斗中打开菜单并保存退出', 'Press [Esc] during play to open the menu and Save & Exit');
+      if (checkpoint && checkpointStatus && scrollProtectionFailed) {
+        checkpointStatus.innerText += uiText(' · 秘卷备份失败，请勿切换至旧版。', ' · Scroll backup failed. Avoid older versions.');
+      }
       document.getElementById('hero-wukong-btn')?.classList.toggle('active', gameState.playableHero === 'wukong');
       erlangButton?.classList.toggle('active', gameState.playableHero === 'erlang');
       updateTitleKarmaPresentation();
@@ -14733,12 +14736,78 @@
     let currentChapterStartCheckpoint = null;
     let awaitingChapterReward = false;
 
+    // The deployed V1 writer rebuilds "run" but round-trips arbitrary numeric
+    // boonLevels, and clears them on every fresh run. Keep the recovery copy
+    // in that same atomic checkpoint. Never look up a run by player or chapter.
+    const scrollPrefix = '@journey/staff/v1/';
+    let scrollProtectionFailed = false;
+
+    function validScrollCopy({seed, ranks}) {
+      return Number.isInteger(seed) && seed >= 0 && seed <= 0xffffffff &&
+        ranks && typeof ranks === 'object' && !Array.isArray(ranks) &&
+        Object.entries(ranks).every(([id,n]) => /^[a-z]{1,32}$/.test(id) &&
+          Number.isInteger(n) && n >= 1 && n <= 3);
+    }
+
+    function unpackScrolls(checkpoint) {
+      const levels = checkpoint.player.boonLevels;
+      if (!levels || typeof levels !== 'object' || Array.isArray(levels)) return;
+      const copy = Object.create(null);
+      const ranks = Object.create(null);
+      for (const key of Object.keys(levels)) {
+        if (!key.startsWith(scrollPrefix)) continue;
+        const field = key.slice(scrollPrefix.length);
+        if (field.startsWith('rank/')) ranks[field.slice(5)] = levels[key];
+        else copy[field] = levels[key];
+        delete levels[key]; // never expose compatibility entries to combat
+      }
+      // An explicit modern save, including an empty build, always wins.
+      if ('staffArts' in checkpoint.run || checkpoint.hero !== 'wukong' ||
+          checkpoint.route !== 'journey' || copy.plus !== Number(!!checkpoint.isNewGamePlus) ||
+          copy.count !== Object.keys(ranks).length) return;
+      const saved = { seed:copy.seed, ranks };
+      if (validScrollCopy(saved)) checkpoint.run.staffArts = saved;
+    }
+
+    function packScrolls(checkpoint) {
+      const saved = checkpoint.run.staffArts;
+      if (checkpoint.hero !== 'wukong' || checkpoint.route !== 'journey' ||
+          !saved || !validScrollCopy(saved)) return false;
+      const levels = checkpoint.player.boonLevels ||= {};
+      if (typeof levels !== 'object' || Array.isArray(levels)) return false;
+      levels[scrollPrefix + 'seed'] = saved.seed;
+      levels[scrollPrefix + 'plus'] = Number(!!checkpoint.isNewGamePlus);
+      levels[scrollPrefix + 'count'] = Object.keys(saved.ranks).length;
+      for (const [id,n] of Object.entries(saved.ranks)) levels[scrollPrefix + 'rank/' + id] = n;
+      return true;
+    }
+
+    // Protect an existing RC1 save on first boot and repair the canonical
+    // field after legacy play. Keep savedAt and all non-scroll progress.
+    function protectStoredScrolls() {
+      const original = safeStorageGetItem(RUN_CHECKPOINT_SAVE_KEY);
+      const checkpoint = loadRunCheckpoint();
+      if (!checkpoint || !packScrolls(checkpoint)) return;
+      const updated = JSON.stringify(checkpoint);
+      if (original === updated) return;
+      try {
+        // Optional migration must not disable storage on a quota error.
+        if (!browserStorageAvailable || window.localStorage.getItem(RUN_CHECKPOINT_SAVE_KEY) !== original) return;
+        window.localStorage.setItem(RUN_CHECKPOINT_SAVE_KEY, updated);
+      } catch (_) {
+        scrollProtectionFailed = true;
+      }
+    }
+
     function loadRunCheckpoint() {
       try {
         const checkpoint = JSON.parse(safeStorageGetItem(RUN_CHECKPOINT_SAVE_KEY) || 'null');
         const chapter = Math.floor(Number(checkpoint?.chapter));
         if (!checkpoint || checkpoint.version !== 1 || !Number.isFinite(chapter) || chapter < 1 || chapter > 100 || !checkpoint.player || !checkpoint.run) return null;
+        if (typeof checkpoint.run !== 'object' || Array.isArray(checkpoint.run) ||
+            typeof checkpoint.player !== 'object' || Array.isArray(checkpoint.player)) return null;
         checkpoint.chapter = chapter;
+        unpackScrolls(checkpoint);
         return checkpoint;
       } catch (_) {
         return null;
@@ -14746,7 +14815,7 @@
     }
 
     function clearRunCheckpoint() {
-      safeStorageRemoveItem(RUN_CHECKPOINT_SAVE_KEY);
+      if (safeStorageRemoveItem(RUN_CHECKPOINT_SAVE_KEY)) scrollProtectionFailed = false;
     }
 
     function checkpointBoon(boon) {
@@ -14800,10 +14869,14 @@
     }
 
     function persistRunCheckpoint(checkpoint) {
-      if (!checkpoint) return false;
+      if (!checkpoint?.run || !checkpoint.player) return false;
       const savedCopy = JSON.parse(JSON.stringify(checkpoint));
       savedCopy.savedAt = new Date().toISOString();
-      return safeStorageSetItem(RUN_CHECKPOINT_SAVE_KEY, JSON.stringify(savedCopy));
+      unpackScrolls(savedCopy);
+      packScrolls(savedCopy);
+      const ok = safeStorageSetItem(RUN_CHECKPOINT_SAVE_KEY, JSON.stringify(savedCopy));
+      if (ok) scrollProtectionFailed = false;
+      return ok;
     }
 
     function restoreCheckpointBoon(savedBoon) {
@@ -14830,6 +14903,11 @@
 
     function restoreRunCheckpoint(checkpoint, showNotice = true) {
       if (!checkpoint || checkpoint.version !== 1) return false;
+      // Also accept a raw V1 import without changing its caller's copy.
+      if (Object.keys(checkpoint.player?.boonLevels || {}).some(key => key.startsWith(scrollPrefix))) {
+        checkpoint = JSON.parse(JSON.stringify(checkpoint));
+        unpackScrolls(checkpoint);
+      }
       sound.init();
       closeAllOverlays();
       document.getElementById('start-screen').style.display = 'none';
@@ -15747,6 +15825,7 @@
       }).catch(error => console.warn('Using the canvas renderer',error));
     }
     // Launch Game
+    protectStoredScrolls();
     player.resetForRun();
     gameState.isPaused = true;
     gameState.hasStarted = false;

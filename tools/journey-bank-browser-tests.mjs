@@ -96,5 +96,31 @@ try{
     },switched),[1,switched?0:1,switched?[]:[[1,1]],2]);
   }
   console.log('Mixed local bank and practice, sign-in and account change passed');
+  // Checkpoint scope remains the local browser. An auth event must neither
+  // post a recovery as a quiz nor resurrect a previous player's deleted run.
+  const authSave=await p.evaluate(async()=>{
+    const before=JSON.stringify([window.localWrites,window.submitted]);
+    authEvent({uid:'fixture-before-rollback'});await JourneyBank.ready;
+    const build={seed:147,ranks:{gale:2,echo:1}};
+    staffArts.reset(build);
+    if(!persistRunCheckpoint(createRunCheckpoint()))throw Error('local save');
+    const cp=JSON.parse(localStorage.getItem(RUN_CHECKPOINT_SAVE_KEY));
+    delete cp.run.staffArts; // the legacy writer keeps only the compatibility copy
+    localStorage.setItem(RUN_CHECKPOINT_SAVE_KEY,JSON.stringify(cp));
+    authEvent(null);
+    protectStoredScrolls();
+    const recovered=loadRunCheckpoint();
+    const raw=localStorage.getItem(RUN_CHECKPOINT_SAVE_KEY);
+    authEvent({uid:'another-fixture'});await JourneyBank.ready;
+    const unchanged=raw===localStorage.getItem(RUN_CHECKPOINT_SAVE_KEY);
+    startNewRun();
+    const cleared=!loadRunCheckpoint();
+    if(!persistRunCheckpoint(createRunCheckpoint()))throw Error('fresh save');
+    authEvent({uid:'other'});await JourneyBank.ready;
+    return [recovered.run.staffArts,unchanged,!raw.includes('fixture-before-rollback'),cleared,
+      loadRunCheckpoint().run.staffArts.ranks,before===JSON.stringify([window.localWrites,window.submitted])];
+  });
+  assert.deepEqual(authSave,[{seed:147,ranks:{gale:2,echo:1}},true,true,true,{},true]);
+  console.log('Sign-out recovery, account switch, fresh run and no additional quiz or board writes passed');
   assert.deepEqual(errors,[]);
 }finally{await browser.close()}
