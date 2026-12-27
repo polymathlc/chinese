@@ -1,5 +1,6 @@
 // Silhouettes, materials and equipment for both story routes.
 // Profiles own only appearance. The campaign supplies movement, timing and stats.
+import {footfall,clearance} from './stride.js';
 const {sin,cos,PI,atan2,hypot,min,max}=Math;
 const tau=2*PI, sides=[-1,1], gold=0xd29a49,light=0xffdb80,ink=0x171928,
   steel=0x536477,ivory=0xf4deb3,red=0xb63227,skin=0xe5a976,jade=0x168f83;
@@ -346,9 +347,9 @@ function warrior(k,m){
   const {add:o,link:b}=k,{kind,weapon:w,cloth,fur,fire,t,walk,pace,wind,hit,down,turn}=m;
   const titan=w==='fists',spider=kind==='spider',beast=['bull','ape','lion','boar','rhino','elephant'].includes(kind);
   const robe=['royal','sage','skull','mouse','rabbit','monk'].includes(kind);
-  const broad=titan?1.44:beast?1.16:robe?.86:1;
+  const broad=titan?1.34:beast?1.1:robe?.83:.94;
   const breath=sin(t*2.8)*.85;
-  const hip=41+2*abs(walk)-6*wind-5*hit-22*down;
+  const hip=(spider?41:beast?49:53)-pace*(3-1.4*cos(2*m.phase+.52))-6*wind-5*hit-26*down;
   const heave=beast?.14:0;
   if(spider){
     o('orb',ink,0,34,-24,25,23,31);
@@ -361,27 +362,31 @@ function warrior(k,m){
       o('lamp',fire,s*(i*3+2),49,-32+i*6,2,3,3);
     }
   }else for(const s of sides){
-    const phase=m.phase+(s>0?0:PI),step=walk*s;
-    const rise=max(0,cos(phase))*pace*14;
-    const foot=step*16+hit*s*9;
-    const knee=step*9+6+rise+down*15;
-    b('club',cloth,s*8,hip+1,0,s*11,hip*.55+rise*.7,knee,8);
-    b('club',ink,s*11,hip*.55+rise*.7,knee,s*12,5+rise,foot,6);
-    o('shell',steel,s*11,hip*.55+rise*.7,knee,8,7,8);
-    o('leaf',gold,s*11,hip*.55+rise*.7-2,knee+6,4,8,2);
-    o('orb',ink,s*12,5+rise,foot+3,7,5,11);
-    o('shell',gold,s*12,7+rise,foot+1,6.7,3,6.8);
+    const cycle=m.travel+(s<0?.5:0);
+    const rise=clearance(cycle)*pace*12;
+    const foot=footfall(cycle,17)*pace+s*(7+hit*8)*(1-pace);
+    const dy=hip-4-rise,d=hypot(dy,foot);
+    const offset=Math.sqrt(max(0,(beast?24:26)**2-.25*d*d));
+    const knee=foot*.5+offset*dy/d;
+    const kneeY=hip-dy*.5+offset*foot/d;
+    const x=s*(beast?12:10),r=beast?7.2:6.3;
+    b('sleeve',cloth,x*.68,hip+1,0,x,kneeY,knee,r*1.18);
+    b('sleeve',ink,x,kneeY,knee,x,4+rise,foot,r*.92);
+    o('shell',steel,x,kneeY,knee,r,6,r);
+    o('leaf',gold,x,kneeY-2,knee+r*.72,3.5,7,2);
+    o('shoe',ink,x,4+rise,foot+2,r,4,10,.041*rise,.13*s);
+    o('club',gold,x,8+rise,foot,r*.82,1.8,r*.78);
     if(w==='rings'||w==='flame'){
       o('hoop',fire,s*12,rise,foot+5,11,11,1,0,PI/2);
       b('leaf',red,s*12,rise,foot,s*12,rise+9,foot-29,4);
     }
   }
   if(robe){
-    o('club',cloth,0,hip-10,-2,21,38,20);
-    o('club',gold,0,hip-27,-2,21,2,20);
+    o('club',cloth,0,hip-15,-2,18,44,16);
+    o('club',gold,0,hip-36,-2,18,2,16);
   }
   // Lead with the hips and shoulder. The head counter-rotates to track the target.
-  k.push(0,hip,0,heave+.12*pace-.23*wind+.32*hit+.62*down,turn-.15*walk,.035*walk);
+  k.push(0,hip,0,heave+.12*pace-.23*wind+.32*hit+.62*down,turn+.15*walk,.023*walk,1,beast?.92:.86);
   o('mail',robe?cloth:0x384456,0,18+breath*.4,0,22*broad,18,17*broad);
   o('club',gold,0,3,0,17*broad,4,14*broad);
   o('shell',cloth,0,31+breath,0,19*broad,8,14*broad);
@@ -456,19 +461,20 @@ function warrior(k,m){
   if(kind==='ape'){
     for(let j=0;j<12;j++)o('orb',fur,-5-j*2,-8+sin(j*.5)*7,-13-j*2.3,3.5,3.5,3.5);
   }
-  k.push(0,48+breath,beast?8:5,-.25-heave-.32*turn*turn+down*.45,-turn*.7,.04*sin(t*3)-.11*m.sway,kind==='child'?1.18:1);
+  o('club',cloth,0,36,2,9,13,8);
+  k.push(0,47+breath,beast?8:5,-.25-heave-.32*turn*turn+down*.45,-turn*.7,.04*sin(t*3)-.11*m.sway,kind==='child'?1.08:beast?.87:.82);
   face(k,m);
   k.pop();
   for(const s of sides){
     const active=s===1||titan||m.area||w==='cymbals'||w==='whips';
     const drive=active?hit:0,pull=active?wind:0;
     const x=s*21*broad,elbow=x+s*(6+pull*10);
-    const ey=13+pull*15+drive*12,ez=5-pull*10+drive*17-s*walk*7;
-    const hx=x+s*(6+pull*3-drive*10),hy=8+pull*35+drive*10, hz=16+drive*26-s*walk*10;
+    const ey=10+pull*15+drive*12,ez=1-pull*10+drive*17-s*walk*8;
+    const hx=x+s*(6+pull*3-drive*10),hy=(s===1?3:-4)+pull*35+drive*12, hz=15+drive*28-s*walk*12;
     const r=titan?13:beast?8:6;
-    b('club',cloth,x,28,0,elbow,ey,ez,r);
+    b('sleeve',cloth,x,28,0,elbow,ey,ez,r);
     o('orb',cloth,elbow,ey,ez,r,r,r);
-    b('club',steel,elbow,ey,ez,hx,hy,hz,r*1.1);
+    b('sleeve',steel,elbow,ey,ez,hx,hy,hz,r*1.1);
     b('club',gold,elbow,ey,ez,elbow+(hx-elbow)*.3,ey+(hy-ey)*.3,ez+(hz-ez)*.3,r*1.22);
     o('shell',gold,hx,hy+1,hz-3,r*1.17,r*1.14,r*1.2,PI/2);
     o('orb',fur,hx,hy,hz+2,r,r,r);
@@ -633,40 +639,44 @@ export function drawMyth(k,id,e,player,time,dt,aim,reduced){
   if(cast&&e.castActive?.kind==='erlang_judgment')a=atan2(e.castActive.y-e.y,e.castActive.x-e.x);
   if(dash)a=atan2(e.dashTargetY-e.dashStartY,e.dashTargetX-e.dashStartX);
   let state=motion.get(e);
-  if(!state||state.id!==id||time-state.last>.2){
-    state={id,x:e.x,y:e.y,yaw:PI/2-a,phase:0,pace:0,down:0,sway:0,last:time,born:time};
+  if(!state||state.id!==id||time<state.last||time-state.last>.2){
+    state={id,x:e.x,y:e.y,yaw:PI/2-a,phase:0,travel:0,pace:0,down:0,sway:0,last:time,born:time};
     motion.set(e,state);
   }
+  const size=clone?.79*clamp(e.duration/.4):hound?.82:hero?(id==='titan'?1.77:id==='erlang'?(e.isManifested?1.79:1.36):1.34):
+    id==='buddha'?2.14:min(1.94,e.radius/38);
   const dist=hypot(e.x-state.x,e.y-state.y);
   if(dt){
     const delta=PI/2-a-state.yaw;
     state.yaw+=atan2(sin(delta),cos(delta))*(1-Math.exp(-dt*(attacking?26:11)));
     state.pace+=((moving&&!dash&&!e.isSubdued?1:0)-state.pace)*(1-Math.exp(-dt*16));
     state.phase+=min(dist,dt*360)*.047;
+    if(!dash&&!e.isSubdued)state.travel+=min(dist,dt*360)*.42/(34*max(.5,size));
     state.sway+=((wind-hit)-state.sway)*(1-Math.exp(-dt*9));
     state.down+=((e.isSubdued||e.isKnockedDown?1:0)-state.down)*(1-Math.exp(-dt*10));
     state.x=e.x;state.y=e.y;state.last=time;
   }
   if(e.isSubdued&&!dt)state.down=1;
-  const {phase,down,pace}=state,walk=sin(phase)*pace;
+  const {down,pace,travel}=state;
+  const biped=!['hydra','python','spider'].includes(kind)&&!['roc','tortoise','tiger','hound','phoenix','dragon'].includes(id);
+  const phase=biped?travel*tau:state.phase;
+  const walk=(biped?cos(phase+.24):sin(phase))*pace;
   const turn=(wind*.68-hit*.84)*(e.currentCombo===1?-1:1);
   const appear=form&&!reduced?ease((time-state.born)/.24):1;
-  const size=clone?.79*clamp(e.duration/.4):hound?.82:hero?(id==='titan'?1.77:id==='erlang'?(e.isManifested?1.79:1.36):1.34):
-    id==='buddha'?2.14:min(1.94,e.radius/38);
   const flying=e.campaignBossProfile?.mobility==='fly'||id==='roc'||id==='dragon';
   const hover=flying?(14+6*sin(t*4))*(1-down):0;
   const lift=(e.mobilityLift||e.houndVisualLift||0)+hover+sin(dash*PI)*36;
   const duck=area?hit*5:0;
   const f=k.frame;
   f.position.set(e.x,lift+duck+wind*(form?12:3),e.y);
-  f.rotation.set(.09*hit-.09*wind-.13*clamp(e.hurtTimer||0),state.yaw,walk*.034,'YXZ');
+  f.rotation.set(.09*hit-.09*wind-.13*clamp(e.hurtTimer||0),state.yaw,biped?0:walk*.034,'YXZ');
   const vanish=action==='mobility'&&e.campaignBossProfile?.mobility==='teleport'&&!reduced?sin(progress*PI)**6:0;
   const scale=size*(.68+.32*appear)*(1-.65*vanish);
   f.scale.set(scale,scale*(1-.22*down),scale);
   f.updateMatrix();
   k.flashColor.setHex(e.freezeTimer>0?0x6bdeff:e.burnTimer>0?0xff521a:0xffe4af);
   k.flash=e.isSubdued?0:min(.58,.49*clamp((e.hurtTimer||0)*5)+.2*vanish+(e.freezeTimer>0||e.burnTimer>0?.18:0)+.42*(1-appear));
-  const m={kind,weapon,fur,cloth,fire,t,walk,phase,pace,down,area,hit,wind,turn,sway:reduced?0:state.sway};
+  const m={kind,weapon,fur,cloth,fire,t,walk,phase,travel,pace,down,area,hit,wind,turn,sway:reduced?0:state.sway};
   if(id==='buddha')buddha(k,m);
   else if(kind==='hydra'||kind==='python'||id==='dragon')serpent(k,m);
   else if(['tiger','tortoise','roc','hound','phoenix'].includes(id))beast(k,m);

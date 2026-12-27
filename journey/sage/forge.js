@@ -36,7 +36,7 @@ export function forgedShapes(){
   // A broad gorget tapering into overlapping rows of lacquered scales.
   const rows=[[-1,.02,.3],[-.98,.7,.45]];
   for(let i=0;i<4;i++){
-    const y=i*.4-.96,r=.74+.075*i;
+    const y=i*.4-.96,r=.69+.097*i;
     rows.push([y,r,1.2],[y+.08,r+.012,1],[y+.32,r-.052,.45]);
   }
   rows.push([.66,1,.72],[.86,.87,1.1],[1,.47,.54],[1,.01,.4]);
@@ -62,5 +62,16 @@ export function forgedShapes(){
     const ridge=cos(3*a);
     return [r*sin(a),y,r*cos(a)+.7*y*y,.88+.25*ridge];
   });
-  return {mail,shell,helm,horn,lock};
+  // Sleeves narrow at the wrist. The last ridges form the cuff.
+  const sleeve=sweep([[-1,.58,.44],[-.86,.91,.73],[-.32,1,1.04],[.05,.95,.88],
+    [.57,.71,.65],[.61,.83,1.32],[.73,.83,1],[.8,.66,.42],[1,.54,.8]],10,(a,y,r)=>
+    [r*sin(a),y,r*cos(a),.9+.12*cos(5*a+.8*y)]);
+  // Flat outsole, lifted toe, low vamp and an inset ankle.
+  const shoe=sweep([[-1,.88,.3],[-.78,1,.55],[-.61,1,1.21],[-.48,.96,.69],
+    [.1,.92,.97],[.58,.75,.74],[1,.66,.5]],12,(a,y,r)=>{
+    const toe=Math.max(0,cos(a)),upper=Math.max(0,y+.39);
+    return [r*sin(a)*(1+.13*toe),y+.24*toe**4,
+      r*cos(a)*(1-.4*upper)-.21*upper,.8+.16*cos(a*2)];
+  });
+  return {mail,shell,helm,horn,lock,sleeve,shoe};
 }

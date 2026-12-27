@@ -200,7 +200,9 @@ try{
       if(player.hp<70&&staffArts.gourd.charges&&staffArts.gourd.cd<=0)tap('4');
       const distance=e=>Math.hypot(e.x-player.x,e.y-player.y);
       const targets=enemies.filter(e=>e.alive&&!e.isAlly&&!e.isDying).sort((a,b)=>distance(a)-distance(b));
-      const target=gameState.chamberCleared?exitGates[0]:targets[0];
+      // A gate that spawned under the player must be exited before it
+      // accepts entry. Walk to an available gate using normal input.
+      const target=gameState.chamberCleared?exitGates.find(g=>!g.waitForExit):targets[0];
       const art=player.staffArt?.id;
       if(art)used.add(art);
       if(target&&frames%3===0){

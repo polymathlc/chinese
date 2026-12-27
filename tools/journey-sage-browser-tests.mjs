@@ -95,6 +95,44 @@ try{
   assert.deepEqual(await p.evaluate(()=>[player.hp,window._nanoClock]),[before[0]+30,before[2]]);
   await p.locator('#quiz-host .qz-foot .qz-btn').click();
   assert.deepEqual(await p.evaluate(()=>[gameState.chamberIndex,gameState.ashes]),[20,before[1]+70]);
+  // Sample actual sole vertices in world space along a straight run.
+  // The planted part of each boot should stay put while the torso moves.
+  const gait=await p.evaluate(()=>{
+    const {root,pose}=sageStage.hero;
+    const feet=[];
+    root.traverse(part=>{
+      if(!/^boot[LR]$/.test(part.name))return;
+      const {index,attributes:{position}}=part.geometry;
+      const sole=[...new Set(index.array)].filter(i=>position.getY(i)<-.41);
+      if(!sole.length)throw Error('Boot has no sole');
+      feet.push({part,position,sole,low:Infinity,high:-Infinity,frames:0,held:0,drift:0});
+    });
+    const actor={x:0,y:0,vx:0,vy:210};
+    for(let n=0;n<150;n++){
+      actor.y+=actor.vy/60;
+      pose(actor,{},n/60,1/60,Math.PI/2,null,null);
+      if(n<45)continue;
+      for(const foot of feet){
+        const {part,position,sole}=foot,m=part.matrixWorld.elements;
+        let min=Infinity;
+        for(const i of sole)min=Math.min(min,m[1]*position.getX(i)+m[5]*position.getY(i)+m[9]*position.getZ(i)+m[13]);
+        foot.low=Math.min(foot.low,min);
+        foot.high=Math.max(foot.high,min);
+        if(min<.55){
+          if(!foot.frames)foot.start=m[14];
+          foot.held=Math.max(foot.held,++foot.frames);
+          foot.drift=Math.max(foot.drift,Math.abs(m[14]-foot.start));
+        }else foot.frames=0;
+      }
+    }
+    return feet.map(({low,high,held,drift})=>({low,high,held,drift}));
+  });
+  console.log('Boot contact',gait);
+  assert.equal(gait.length,2);
+  for(const foot of gait){
+    assert(foot.low>-.75&&foot.high>6);
+    assert(foot.held>=10&&foot.drift<1);
+  }
   await p.close();
   const mobile=await open({viewport:{width:844,height:390},isMobile:true,hasTouch:true});
   const stick=await mobile.locator('#touch-stick').boundingBox();

@@ -16,6 +16,13 @@ export function finishSage(shapes,map){
       // Darken recesses under the gorget, the belt and inside the fur.
       values[4*i+2]=hair?.58+.8*(uv.getY(i)*5%1):
         part==='chest'&&y>5.73&&y<6.35?.7:part==='pelvis'&&y<3.76?.8:1;
+      // Patina stays in bind space through turns. Preserve the painted
+      // face and fur, and reserve the brightest glints for raised edges.
+      if(gold||mail){
+        const a=p.getX(i)*21+p.getZ(i)*27;
+        const wear=.84+.095*Math.sin(a+4*y)+.075*Math.sin(41*y-2*a);
+        values[4*i+2]*=wear;
+      }
       values[4*i+3]=part==='silk'?Math.max(0,-.85-p.getX(i))*.32:part==='shaft'?-1:0;
     }
     g.setAttribute('finish',new T.BufferAttribute(values,4));
@@ -34,16 +41,16 @@ export function finishSage(shapes,map){
     shader.fragmentShader='varying vec4 vFinish;\n'+shader.fragmentShader
       .replace('#include <lights_phong_fragment>',`
         float metal=vFinish.x, hair=max(0.,vFinish.y), silk=max(0.,-vFinish.y);
-        diffuseColor.rgb *= vFinish.z * mix(vec3(1.),vec3(1.65,.97,.52),silk);
+        diffuseColor.rgb *= vFinish.z * mix(vec3(1.),vec3(1.18,.83,.47),silk);
         diffuseColor.rgb *= mix(vec3(1.),vec3(.42,.68,.86),metal*(1.-metal)*4.);
-        diffuseColor.rgb *= mix(vec3(1.),vec3(1.48,1.13,.65),metal*metal);
-        if(vFinish.w<0.) diffuseColor.rgb = vec3(.32,.012,.008);
+        diffuseColor.rgb *= mix(vec3(1.),vec3(.98,.91,.73),metal*metal);
+        if(vFinish.w<0.) diffuseColor.rgb = vec3(.22,.014,.008);
         #include <lights_phong_fragment>
-        material.specularColor=mix(vec3(.042),vec3(.82,.65,.39),metal);
-        material.specularShininess=mix(12.,49.,metal);
+        material.specularColor=mix(vec3(.019),vec3(.54,.43,.25),metal)*vFinish.z;
+        material.specularShininess=mix(9.,22.+15.*vFinish.z,metal);
       `).replace('#include <opaque_fragment>',`
         float grazing = pow(1. - clamp(dot(normal,normalize(vViewPosition)),0.,1.), 3.);
-        outgoingLight += grazing*(vec3(.41,.24,.096)*metal+vec3(.23,.12,.048)*hair);
+        outgoingLight += grazing*(vec3(.22,.142,.07)*metal+vec3(.23,.12,.048)*hair);
         #include <opaque_fragment>
       `);
   };
@@ -103,7 +110,7 @@ export function skirt(pelvis){
     const n=data.length/3;
     if(j&&i)indices.push(n-8,n-7,n,n,n-1,n-8);
     const braid=i===0||i===6||j===rows-1;
-    color.setHex(braid?0xffc569:i===3?0x660e1d:i===2?0xd44526:0xa32723);
+    color.setHex(braid?0xbb8844:i===3?0x660e1d:i===2?0x972819:0x661719);
     data.push(color.r,color.g,color.b);
   }
   const geometry=new T.BufferGeometry();
@@ -119,8 +126,8 @@ export function skirt(pelvis){
     let index=0;
     for(const side of [-1,1])for(let j=0;j<=rows;j++){
       const u=j/rows,wind=quiet?0:Math.sin(4.7*time-6*u+side)*u*u;
-      const x=side*(.99+.42*u+.26*Math.sin(3*u)+.62*flare*u)+u*u*(turn+.14*wind);
-      const y=.11-2.52*u+(.67*run+flare+.12*wind)*u*u;
+      const x=side*(.79+.42*u+.26*Math.sin(3*u)+.62*flare*u)+u*u*(turn+.14*wind);
+      const y=.11-2.94*u+(.67*run+flare+.12*wind)*u*u;
       const z=-.24-u*(.51+run*1.25)+.27*wind;
       for(const w of widths)position.setXYZ(index++,x+side*w*.69,y+w*u*.43,z-w*.68+.09*Math.cos(12*w));
     }

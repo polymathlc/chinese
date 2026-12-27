@@ -1,3 +1,4 @@
+import {footfall,clearance} from './stride.js';
 import * as T from './three.min.js';
 import {forgedShapes} from './forge.js';
 
@@ -17,19 +18,21 @@ export function batch(scene,capacity,staticBatch=false){
     for(let i=0;i<128*128;i++){
       const v=i>>7,u=i%128,noise=Math.sin(i*541.7+Math.cos(i*19.94)*256);
       const edge=Math.sin(v*Math.PI/128);
-      const value=Math.min(255,185+56*edge+12*noise+7*Math.sin(u*.5+v*.25));
+      const grain=Math.sin(v*1.7+2*Math.sin(u*.1)+noise);
+      const stain=Math.sin(.24*u+.18*v)+Math.sin(.21*v-.09*u);
+      const value=Math.max(0,Math.min(255,154+71*edge+19*noise+12*grain+11*stain));
       image.data.set([value,value,value,255],i*4);
     }
     context.putImageData(image,0,0);
     material.map=new T.CanvasTexture(tile);
     material.map.colorSpace=T.SRGBColorSpace;
-    material.shininess=33;
-    material.specular.setHex(0x392f26);
+    material.shininess=21;
+    material.specular.setHex(0x211c16);
     material.vertexColors=true;
     material.onBeforeCompile=shader=>{
       shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
         float rim=1.0-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
-        outgoingLight+=vec3(.16,.117,.066)*rim*rim*rim;
+        outgoingLight+=vec3(.085,.066,.044)*rim*rim*rim;
         #include <opaque_fragment>
       `);
     };
@@ -93,12 +96,12 @@ export function batch(scene,capacity,staticBatch=false){
   // nodes or geometry are allocated per finger, link, wing or armor plate.
   const stack=[],direction=new T.Vector3(),up=new T.Vector3(0,1,0);
   let level=0;
-  function push(x,y,z,pitch=0,yaw=0,roll=0,scale=1){
+  function push(x,y,z,pitch=0,yaw=0,roll=0,scale=1,girth=scale){
     const parent=stack[level++]??=new T.Matrix4();
     parent.copy(api.frame.matrix);
     temp.position.set(x,y,z);
     temp.rotation.set(pitch,yaw,roll,'YXZ');
-    temp.scale.setScalar(scale);
+    temp.scale.set(girth,scale,girth);
     temp.updateMatrix();
     api.frame.matrix.multiplyMatrices(parent,temp.matrix);
   }
@@ -160,22 +163,24 @@ export function creature(kit,e,p,time,reduced,dt=0){
     motion={x:e.x,y:e.y,yaw:angle,phase:(e.x+e.y)*.024,last:time,pace:0};
     movement.set(e,motion);
   }
+  const stride=brute?15:ape?12:14;
+  const bip=!spider&&!boar&&!fox;
   const still=reduced||e.stunTime>0||e.freezeTimer>0||down||death;
   if(dt){
     const dist=Math.min(Math.hypot(e.x-motion.x,e.y-motion.y),dt*290);
     const delta=angle-motion.yaw;
     motion.yaw+=Math.atan2(sin(delta),cos(delta))*(1-Math.exp(-dt*(e.isAttacking?26:12)));
     motion.pace+=(Math.min(1,dist/(dt*105))-motion.pace)*(1-Math.exp(-dt*20));
-    if(!still)motion.phase+=dist*(brute?.072:.11);
+    if(!still)motion.phase+=bip?dist*PI*.42/(stride*(e.radius/24)):.11*dist;
     motion.x=e.x;motion.y=e.y;motion.last=time;
   }
   const move=still?0:motion.pace,phase=motion.phase;
-  const walk=sin(phase)*move;
+  const walk=(bip?cos(phase+.24):sin(phase))*move;
   const breath=still?0:sin(time*3.5+e.maxHp);
   const size=(e.radius/24)*(1-death**3*.98);
   const yaw=motion.yaw;
   f.position.set(e.x,(e.mobilityLift||0)+death*12+(ghost?11+4*breath:0),e.y);
-  f.rotation.set((e.stunTime>0?.38:0)-hurt*.2-1.4*Math.max(down,death),yaw,walk*.025,'YXZ');
+  f.rotation.set((e.stunTime>0?.38:0)-hurt*.2-1.4*Math.max(down,death),yaw,bip?0:walk*.025,'YXZ');
   f.scale.setScalar(size);
   f.updateMatrix();
   const sides=[-1,1];
@@ -260,41 +265,58 @@ export function creature(kit,e,p,time,reduced,dt=0){
 
   const coat=ape?0x593322:ghost?0x194b52:bow?0x25445c:guard?0x176879:tank?0x43495b:0x382939;
   const accent=ghost?0x54cfbb:bow?0x337c94:guard?0x20999c:ape?red:brute?0x8d2a1b:0xab6c2e;
-  const hip=ghost?33:(ape?25:28)+2*Math.abs(walk)-wind*5-attack*3;
-  const broad=tank?1.32:brute?1.15:bow?.85:1;
-  const twist=.17*walk+(bow?-.55:.55)*wind-.6*attack;
+  const hip=(ghost?35:ape?36:brute?41:43)-move*(2.4-1.3*cos(phase*2+.45))-wind*5-attack*3;
+  const broad=tank?1.27:brute?1.13:bow?.78:ape?.89:.92;
+  const twist=(bow?-.3:ape?.18:.12)+.19*walk+(bow?-.55:.55)*wind-.62*attack;
   if(!ghost){
     for(const s of sides){
-      const rise=Math.max(0,s*cos(phase))*move*8,step=s*walk;
-      const z=step*11-s*(4+attack*7),knee=z*.5+7+rise*.44;
-      b('orb',coat,6*s,hip,0,9*s,15+rise*.4,knee,6.8);
-      b('club',ink,9*s,16+rise*.4,knee,10*s,4+rise,z,4.9);
-      o('shell',ape?0x5e3d2b:gold,9*s,15+rise*.4,knee+1,5.7,4,6);
-      o('orb',ink,10*s,4+rise,z+3,5.6,4,8);
+      const cycle=phase/(2*PI)+(s<0?.5:0);
+      const rise=clearance(cycle)*move*9;
+      const z=footfall(cycle,stride)*move-s*((1-move)*5+attack*7);
+      const ankle=4+rise,dy=hip-ankle;
+      const length=Math.hypot(dy,z),bend=Math.sqrt(Math.max(0,((ape?18:21)**2-.25*length*length)));
+      const kneeZ=.5*z+bend*dy/length,kneeY=.5*(ankle+hip)+bend*z/length;
+      const x=(brute?10:7.5)*s,thick=brute?1.22:1;
+      b('sleeve',coat,.68*x,hip+2,0,x,kneeY,kneeZ,5.7*thick);
+      b('sleeve',ink,x,kneeY,kneeZ,x,ankle,z,3.65*thick);
+      o('shell',ape?0x76442d:0x625042,x,kneeY,kneeZ+1,4.4*thick,4,4.4);
+      b('leaf',gold,x,kneeY+2,kneeZ+4.6,x,kneeY-6,kneeZ+3.1,1.9,.9);
+      o('club',0x9c6a39,x,ankle+4.2,z,3.28*thick,1.5,3.28*thick);
+      o('shoe',ink,x,ankle,z+1.7,4.1*thick,4,7.6,.048*rise,s*.12);
     }
   }else for(let i=0;i<7;i++){
     const a=i*2*PI/7;
     b('lock',i%2?coat:0x327471,10*sin(a),hip,10*cos(a),18*sin(a)+breath*5,2,17*cos(a)-11,8,5);
   }
 
-  kit.push(0,hip,0,(ape?.21:.05)+move*.1-.19*wind+attack*.26,twist,.025*breath);
-  o('mail',ape?0x865239:tank?0x5c646a:coat,0,11,0,16*broad,15,12*broad);
-  o('club',0x231821,0,0,0,14*broad,6,11*broad);
-  o('shell',gold,0,1,11*broad,4,3,3,PI/2);
-  for(let i=0;i<8;i++){
-    const a=i*PI/4;
-    o('leaf',i%2?coat:accent,sin(a)*12*broad,-3,cos(a)*10*broad,5,8,1.9,-.45,a);
+  kit.push(0,hip,0,(ape?.24:.075)+move*.12-.21*wind+attack*.34,twist,.033*walk);
+  o('mail',ape?0x83513b:tank?0x505964:coat,0,13,0,12.7*broad,15,9.5*broad);
+  o('club',ink,0,1,0,10.6*broad,5,8.3*broad);
+  o('shell',gold,0,1,8.2*broad,3.1,2.4,1.5,PI/2);
+  o('club',ape?coat:ink,0,27,1,5.4,10,5.4);
+  o('shell',accent,0,25,0,10*broad,4.2,8*broad);
+  for(let i=0;i<10;i++){
+    const a=(i+.5)*PI/5;
+    o('leaf',i%2?coat:accent,sin(a)*11*broad,-4,cos(a)*9.6*broad,
+      4,8+cos(a),1.6,-.38+walk*sin(a)*.22,a);
   }
   for(const s of sides){
-    b('club',gold,0,10,11*broad,12*s*broad,21,7*broad,1.35);
-    o('shell',gold,15*s*broad,18,0,9,6,10,0,0,-s*.23);
-    o('shell',accent,15*s*broad,21,0,9.3,6.2,10.6,0,0,-s*.23);
-    for(let i=0;i<3;i++)o('orb',gold,(11+i*4)*s*broad,18,9.6-i*.35,1.2,1.2,1);
-    if(brute)b('horn',bone,s*17*broad,22,0,s*24*broad,36,-3,4);
-    b('leaf',accent,s*7,22,-6,s*(15+breath*3),8+move*13,-26-8*move,5,2);
+    // Two panels of overlapping lamellae with a split for the forward knee.
+    for(let j=0;j<4;j++){
+      const z=9.1*broad+1.4*j-walk*s*j*.77;
+      o('box',j===3?0x8b5e33:ink,s*(3.4+.51*j),-1-j*2.7,z,3.24,1.6,.63,-.36,.17*s,.1*s);
+      o('box',j%2?coat:accent,s*(3.4+.51*j),-.62-j*2.7,z+.42,2.92,1.15,.55,-.36,.17*s,.1*s);
+    }
+    b('club',gold,0,4,8*broad,5*s*broad,14,9*broad,.68);
+    b('club',gold,5*s*broad,14,9*broad,9*s*broad,23,7.4*broad,.68);
+    for(let j=0;j<3;j++)
+      o('shell',j===1?0x78522d:accent,(13-j)*s*broad,19+j*3,0,6.4*broad,4.8,7.4,0,0,-s*.23);
+    for(let i=0;i<3;i++)o('orb',gold,(10+i*2.7)*s*broad,19,6.9-i*.4,.78,.75,.68);
+    if(brute)b('horn',bone,s*13*broad,23,0,s*22*broad,34,-3,2.8);
+    b('leaf',accent,s*6,23,-5,s*(12+breath*2),5+move*13,-21-7*move,4,1.2);
   }
-  o('orb',gold,0,11,11*broad,4,4,2);
-  o('orb',ink,0,11,12*broad,2.8,2.8,1.5);
+  o('shell',gold,0,13,9.6*broad,2.8,1.4,3,PI/2);
+  o('orb',ink,0,13,10.7*broad,1.65,1.85,.6);
   if(ape){
     let x=0,y=0,z=-7;
     for(let j=1;j<=8;j++){
@@ -303,14 +325,15 @@ export function creature(kit,e,p,time,reduced,dt=0){
       x=X;y=Y;z=Z;
     }
   }
-  kit.push(0,33+.7*breath,ape?6:3,-.17-.11*move+.19*attack,-.78*twist);
-  o('orb',ape?coat:ink,0,0,0,11.5,13,11.5);
+  kit.push(0,(ape?32:34)+.38*breath,ape?5:2,-.17-.11*move+.19*attack,-.78*twist,0,
+    ape?.72:tank?.7:.605);
+  o('orb',ape?coat:ink,0,0,0,10.7,13,11.5);
   if(ape){
     o('orb',0xc07951,0,-2,7,9,8,5);
     o('orb',0xd59866,0,-5,12,6.4,4.5,4);
     o('orb',0x271816,0,-3,15,3.5,1.5,1);
     o('orb',ink,0,-6,15,4,.55+attack,1.3);
-    for(let i=-3;i<=3;i++)b('lock',i%2?0x64321e:0x8a4a27,i*2,7,1,i*4,21-Math.abs(i)*2,-12+walk*3,4);
+    for(let i=-3;i<=3;i++)b('lock',i%2?0x432519:0x78422e,i*2,7,1,i*3.5,18-Math.abs(i)*2,-16+walk*3,3.7);
   }else{
     o('helm',tank?0x677385:coat,0,11,-1,14,9,14);
     o('club',gold,0,5,-1,13.8,1.4,14);
@@ -329,43 +352,50 @@ export function creature(kit,e,p,time,reduced,dt=0){
     }
     const eye=ape?12:11.5;
     o('orb',ink,s*4.6,1,eye,4,2.4,1.35,0,0,s*.34);
-    o('lamp',ghost||guard?0x76fff2:0xffad42,s*4.6,1,eye+1.1,2.5,1.05,1,0,0,s*.34);
+    o('lamp',ghost||guard?0x76fff2:0xffad42,s*4.6,1,eye+1.1,2.5,.83,1,0,0,s*.34);
     b('leaf',ape?coat:gold,s*.8,2,eye+1,s*10,5,eye-2,1.5);
   }
   kit.pop();
 
   for(const s of sides){
-    const x=s*15*broad,drive=s===1||brute?attack:0;
-    const hx=bow?(s>0?14:-2-wind*6):x+s*(4-drive*6);
-    const hy=bow?(s>0?12:8)+wind*(s>0?6:10):7+wind*(s>0?25:4)+drive*5;
-    const hz=bow?(s>0?22+wind*7:19-wind*14):10+walk*s*6+drive*18;
-    const ex=x+s*(6+wind*5),ey=11+wind*8,ez=walk*s*3-wind*7+drive*12;
-    b('orb',coat,x,20,0,ex,ey,ez,6);
-    b('club',ink,ex,ey,ez,hx,hy,hz,5.7);
-    o('orb',ape?coat:ink,hx,hy,hz,5.5,5.5,5.5);
+    const x=s*12*broad,drive=s===1||brute?attack:0;
+    const hx=bow?(s>0?12:-2-wind*6):x+s*(3-drive*6);
+    const hy=bow?(s>0?10:6)+wind*(s>0?8:12):(ape?-6:s<0?-5:-1)+wind*(s>0?31:6)+drive*13;
+    const hz=bow?(s>0?22+wind*7:17-wind*13):9-walk*s*10+drive*20;
+    const ex=x+s*(4+wind*4),ey=7+wind*9+drive*6,ez=-walk*s*6-wind*9+drive*14-2;
+    const r=brute?5.3:ape?3.8:3.35;
+    b('sleeve',coat,x,22,0,ex,ey,ez,r*1.17);
+    o('orb',coat,ex,ey,ez,r*.87,r*.87,r*.87);
+    b('sleeve',ink,ex,ey,ez,hx,hy,hz,r);
+    b('club',gold,ex,ey,ez,ex*.84+hx*.16,ey*.84+hy*.16,ez*.84+hz*.16,r*1.03);
+    o('orb',ape?coat:ink,hx,hy,hz,r*.89,r,r*.94);
     if(tank){
-      o('shell',0x635757,hx,hy,hz,11,12,11,PI/2);
-      for(let i=-1;i<=1;i++)o('rock',gold,hx+4*i,hy+4,hz+8,2.6,3,3);
-      o('lamp',0xffa548,hx,hy,hz+10,2,6,2);
-    }
+      o('shell',0x61544e,hx,hy,hz,7.9,8,8.1,PI/2);
+      for(let i=-1;i<=1;i++)o('rock',gold,hx+3*i,hy+2,hz+5.5,1.8,3,2);
+      o('lamp',0xffa548,hx,hy,hz+6.6,1.2,4,1.6);
+    }else for(let j=-1;j<=1;j++)
+      o('orb',ape?0x8b5433:0x574335,hx+j*r*.4,hy+.1,hz+.74*r,r*.26,r*.53,r*.35);
     if(s<0||tank)continue;
     if(bow){
       for(const side of sides){
-        b('club',gold,hx,hy,hz,hx,hy+side*13,hz+3,2.1);
-        b('club',coat,hx,hy+side*13,hz+3,hx,hy+side*24,hz-5,1.9);
-        b('club',bone,hx,hy+side*24,hz-5,-2-wind*6,8+wind*10,19-wind*14,.45);
+        b('club',gold,hx,hy,hz,hx,hy+side*13,hz+3,1.4);
+        b('club',coat,hx,hy+side*13,hz+3,hx,hy+side*24,hz-5,1.25);
+        b('club',bone,hx,hy+side*24,hz-5,-2-wind*6,6+wind*12,17-wind*13,.45);
       }
-      if(!e.shotFired)b('spike',bone,-2-wind*6,8+wind*10,19-wind*14,hx+4,hy,hz+14,1.1);
+      if(!e.shotFired)b('spike',bone,-2-wind*6,6+wind*12,17-wind*13,hx+4,hy,hz+14,1.1);
     }else{
       kit.push(hx,hy,hz,.28-wind*.99+attack*1.69,0,-.21);
-      o('club',ape?0x814326:ink,0,4,0,2.25,56,2.25);
-      o('club',gold,0,23,0,3,4,3);
+      o('club',ape?0x814326:ink,0,4,0,1.54,62,1.54);
+      o('club',gold,0,23,0,2.35,4,2.35);
       if(ghost)o('lamp',accent,0,30,0,5,6,5);
-      else if(ape)o('shell',0xb37c3a,0,29,0,5,8,5);
+      else if(ape){
+        o('shell',0xb37c3a,0,31,0,4,7,4);
+        o('club',ink,0,27,0,4.1,1.7,4.1);
+      }
       else b('leaf',bone,0,23,0,0,48,0,4,1.7);
       kit.pop();
     }
   }
   kit.pop();
-  return (ghost?102:ape?82:88)*size;
+  return (ghost?102:ape?85:93)*size;
 }
