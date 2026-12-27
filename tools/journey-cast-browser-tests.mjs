@@ -11,7 +11,8 @@ async function checkMotion(page){
     const {batch,creature}=await import('./sage/creatures.js');
     const {identity,drawMyth}=await import('./sage/myths.js');
     const scene=new T.Scene(),kit=batch(scene,3600),target={x:0,y:255};
-    for(const id of ['mountain_archer','campaign_monkey','shrine_keeper','campaign_dragon_king','campaign_erlang','campaign_bull_king']){
+    for(const id of ['mountain_archer','campaign_monkey','shrine_keeper','campaign_dragon_king','campaign_erlang','campaign_bull_king',
+      'campaign_rhino_dust','ngp_thunder_drum_colossus','ngp_lion_fang_brute']){
       const e=new Enemy(id,0,0);
       const pose=t=>{
         if(e.isBoss)drawMyth(kit,identity(e),e,target,t,.016,0,true);
@@ -112,6 +113,17 @@ try{
   };
   for(const [id,names] of Object.entries(signatures)){
     for(const name of names)assert(poses[id].some(part=>part.name===name),id+' missing '+name);
+  }
+  // Ignore paint, pose and world scale. Different combatants in these
+  // groups must be identifiable by their equipment even without color.
+  for(const ids of [
+    ['campaign_rhino_cold','campaign_rhino_heat','campaign_rhino_dust'],
+    ['ngp_thunder_drum_colossus','ngp_lion_fang_brute'],
+    ['campaign_erlang','campaign_bull_king','campaign_dragon_king'],
+    ['campaign_monkey','mountain_archer','shrine_keeper']
+  ]){
+    const shapes=ids.map(id=>poses[id].map(part=>part.name).sort().join(','));
+    assert.equal(new Set(shapes).size,ids.length,'Shared geometry inventory '+ids);
   }
   assert(Object.keys(poses).length>=90);
   if(process.env.CAST_POSES)await writeFile(process.env.CAST_POSES,JSON.stringify(poses));

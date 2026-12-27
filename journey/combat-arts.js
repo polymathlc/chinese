@@ -159,11 +159,41 @@
     let audioSettings={volume:.55,muted:false};try{Object.assign(audioSettings,JSON.parse(env.storageGet('journeyAudioV1')||'{}'));}catch{}
     sound.volume=Number.isFinite(Number(audioSettings.volume))?Math.max(0,Math.min(1,Number(audioSettings.volume))):.55;sound.muted=!!audioSettings.muted;sound.paused=true;
     const oldInit=sound.init.bind(sound);
-    sound.init=function(){oldInit();if(this.ctx&&!this.output){this.output=this.ctx.createGain();this.output.gain.value=paused||this.muted?0:this.volume;this.output.connect(this.ctx.destination);}};
+    sound.init=function(){
+      oldInit();
+      if(!this.ctx)return;
+      // Sound initialization also runs inside Start and Continue. A browser
+      // refusing an optional audio node must never interrupt either action.
+      try {
+        if(!this.output){
+          const output=this.ctx.createGain();
+          output.gain.value=paused||document.hidden||this.muted?0:this.volume;
+          output.connect(this.ctx.destination);
+          this.output=output;
+        }
+        this.mix?.init();
+      }catch{
+        this.mix=null; // use Nano's instruments if a master is available
+      }
+    };
     function syncAudio(){
       sound.paused=paused||document.hidden;
-      if(sound.output){sound.output.gain.cancelScheduledValues(sound.ctx.currentTime);if(sound.paused||sound.muted)sound.output.gain.setValueAtTime(0,sound.ctx.currentTime);else sound.output.gain.setTargetAtTime(sound.volume,sound.ctx.currentTime,.025);}
-      for(const id of ['title-audio-btn','pause-audio-btn']){const el=document.getElementById(id);if(el){el.textContent=sound.muted?text('🔇 Sound Off','🔇 音效关闭'):text('🔊 Sound On','🔊 音效开启');el.setAttribute('aria-pressed',String(sound.muted));}}
+      if(sound.output){
+        const g=sound.output.gain,t=sound.ctx.currentTime;
+        g.cancelScheduledValues(t);
+        if(sound.paused||sound.muted||!sound.volume){
+          g.setValueAtTime(0,t);
+          sound.mix?.stop();
+        }else g.setTargetAtTime(sound.volume,t,.025);
+      }
+      for(const id of ['title-audio-btn','pause-audio-btn']){
+        const el=document.getElementById(id);
+        if(!el)continue;
+        el.textContent=sound.muted?text('🔇 Sound Off','🔇 音效关闭'):text('🔊 Sound On','🔊 音效开启');
+        el.setAttribute('role','switch');
+        el.setAttribute('aria-label',text('Sound','音效'));
+        el.setAttribute('aria-checked',String(!sound.muted));
+      }
       for(const slider of document.querySelectorAll('.journey-volume input'))slider.value=String(Math.round(sound.volume*100));
       env.storageSet('journeyAudioV1',JSON.stringify({volume:sound.volume,muted:sound.muted}));
     }
@@ -171,8 +201,8 @@
     let lastMotif=-10;
     function motif(id){
       if(!sound.ctx||sound.muted||paused||document.hidden||sound.volume===0||clock-lastMotif<.12)return;lastMotif=clock;
-      const notes={rhythm:[220,440],recall:[392,784],clones:[523,659],verdict:[740,988],pack:[196,294],guard:[880,587],dragon:[294,587],tiger:[147,220],roc:[784,1047],ape:[82,164],tortoise:[174,349]}[id]||[440,660];
-      try{notes.forEach((frequency,i)=>{const o=sound.ctx.createOscillator(),g=sound.ctx.createGain(),t=sound.ctx.currentTime+i*.045;o.type=id==='ape'?'triangle':'sine';o.frequency.setValueAtTime(frequency,t);o.frequency.exponentialRampToValueAtTime(frequency*.65,t+.20);g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.24);o.connect(g);g.connect(sound.output);o.onended=()=>{o.disconnect();g.disconnect();};o.start(t);o.stop(t+.25);});}catch{}
+      const pitch={rhythm:.75,recall:1.5,clones:2,verdict:2.5,pack:.67,guard:2,dragon:1,tiger:.5,roc:2.5,ape:.56,tortoise:.75};
+      sound.cue(id==='guard'?'guard':'magic',{pitch:pitch[id]||1});
     }
     function setPaused(value){if(paused!==!!value){paused=!!value;syncAudio();}}
     function atmosphere(ctx){

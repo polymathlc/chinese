@@ -1899,7 +1899,9 @@
   <script src="nano-biomes-b.js?v=2.0.0"></script>
   <script src="nano-world-fx.js?v=2.0.0"></script>
   <script src="nano-gameplay.js?v=2.0.0"></script>
-  <script src="nano-audio.js?v=2.0.0"></script>
+  <script src="staff-foley.js?v=1"></script>
+  <script src="impact-audio.js?v=3"></script>
+  <script src="nano-audio.js?v=4"></script>
   <script src="nano-ui.js?v=2.0.0"></script>
   <script src="combat-beasts.js?v=2.0.0"></script>
   <script src="combat-guardians.js?v=2.1.0"></script>
@@ -2108,7 +2110,8 @@ function createStaffArts() {
     player.clearCombatComboSequence();
     player.staffArt={...d,time:0,hits:0,angle:Math.atan2(gameState.mouse.y-viewHeight/2,gameState.mouse.x-viewWidth/2)};
     cooldowns[i]=d.cd;queued=null;
-    if(i===1)sound.playJadeChime();else sound.playStaffSwing(2,i===2);
+    if(d.id==='spin')sound.cue('spin',{group:'spin',pitch:.91,pan:-.3});
+    else sound.cue(d.id==='pull'?'inhale':'charge',{duration:d.wind,group:'windup'});
     hud();
   }
   function disrupt(e,a){
@@ -2148,8 +2151,16 @@ function createStaffArts() {
       if(!spin&&target(e))disrupt(e,a);
     }
     a.hits++;
-    if(a.id==='stun'){sound.playStaffSmash(true);createScreenShake(7)}
-    if(spin&&a.hits%2===1)sound.playStaffSwing(1,false);
+    if(spin){
+      // One accent per damage pulse regardless of the number of targets.
+      const pan=a.hits%2?.31:-.31;
+      if(victims.length)sound.cue('spinHit',{group:'spin',pan,pitch:a.hits===6?.8:1.12,level:a.hits===6?1.18:a.hits%2?.74:.91});
+      if(a.hits<6)sound.cue('spin',{group:'spin',pan:-pan,pitch:a.hits%2?1.28:1.07});
+    }else{
+      sound.mix?.stop('windup');
+      sound.cue(pull?'vortex':'quake');
+      if(!pull)createScreenShake(7);
+    }
   }
   function spawn(e){
     if(!wukong()||gameState.chamberType!=='normal'||gameState.chamberIndex<2)return;
@@ -2183,7 +2194,7 @@ function createStaffArts() {
     const amount=min(player.maxHp-player.hp,Math.ceil(player.maxHp*(.25+.03*rank('peach'))));
     player.hp+=amount;
     gourd.charges--;gourd.cd=5-.5*rank('mist');gourd.glow=.7;
-    sound.playJadeChime();
+    sound.cue('heal');
     floatingTexts.push(new FloatingText(player.x,player.y-76,'+'+Math.ceil(amount),'#6dfbb8',22));
     hud();
   }
@@ -2196,6 +2207,7 @@ function createStaffArts() {
       const w=k.warning;
       if((w.left-=dt)>0)return;
       k.warning=null;k.timer=5;
+      sound.cue(k.id==='fire'?'fire':'bolt',{pan:(w.x-player.x)/600});
       if(k.id==='fire'){
         if(hypot(player.x-w.x,player.y-w.y)<=w.r)player.takeDamage(16+gameState.chamberIndex*.32);
         fxList.push(new AnimatedFireExplosion(w.x,w.y,w.r));
@@ -2207,6 +2219,7 @@ function createStaffArts() {
       }
     }else if((k.timer-=dt)<=0&&hypot(e.x-player.x,e.y-player.y)<510){
       const origin=k.id==='fire'?player:e;
+      sound.cue('warning',{pitch:1.4,level:.7,pan:(origin.x-player.x)/600});
       k.warning={x:origin.x,y:origin.y,r:k.id==='fire'?98:64,left:1.25};
     }
   }
@@ -2219,7 +2232,7 @@ function createStaffArts() {
       if(hypot(q.x-player.x,q.y-player.y)>64)continue;
       loot.splice(i,1);
       player.hp=min(player.maxHp,player.hp+player.maxHp*(.08+.05*rank('peach')));
-      restoreQi(20);sound.playJadeChime();
+      restoreQi(20);sound.cue('heal');
       floatingTexts.push(new FloatingText(player.x,player.y-55,uiText('灵桃 · 气血回复，真气 +20','Peach · Heal and +20 Qi'),'#92ffc5'));
     }
     if(!available()){player.staffArt=null;queued=null;return}
@@ -2371,7 +2384,7 @@ function createStaffArts() {
     classic,offer,loot,rank,cancelQueue:()=>{queued=null},snapshot:()=>({seed,ranks:{...ranks}})};
 }
   </script>
-  <script src="combat-arts.js?v=2.0.0"></script>
+  <script src="combat-arts.js?v=4"></script>
   <script>
     const ASSETS = {
       "hero": "assets_webp/hero.28f41614a234.webp",
@@ -2574,277 +2587,50 @@ function createStaffArts() {
     }
     updateAssetLoadStatus();
 
-    // Sound Synthesizer
+    // Web Audio starts on a gesture. CombatArts owns the saved controls.
     class SoundEngine {
       constructor() {
         this.ctx = null;
         this.muted = false;
+        this.mix = window.JourneyImpact?.(this);
       }
-
       init() {
-        if (!this.ctx) {
-          const AudioContext = window.AudioContext || window.webkitAudioContext;
-          if (!AudioContext) return;
-          this.ctx = new AudioContext();
-        }
-        if (!this.muted && this.ctx.state === 'suspended') {
-          this.ctx.resume().catch(() => {});
-        }
-      }
-
-      playStaffSwing(combo = 0, isHeavy = false) {
-        if (!this.ctx || this.muted || this.paused || this.volume === 0) return;
+        if (this.muted || !this.volume) return;
         try {
-          const t = this.ctx.currentTime;
-          const osc = this.ctx.createOscillator();
-          const gain = this.ctx.createGain();
-          const filter = this.ctx.createBiquadFilter();
-
-          osc.type = isHeavy ? 'sawtooth' : 'sine';
-          const startF = isHeavy ? 220 : (combo === 2 ? 450 : (combo === 1 ? 380 : 320));
-          const dur = isHeavy ? 0.32 : 0.16;
-          osc.frequency.setValueAtTime(startF, t);
-          osc.frequency.exponentialRampToValueAtTime(60, t + dur);
-
-          filter.type = 'lowpass';
-          filter.frequency.setValueAtTime(isHeavy ? 600 : 1000, t);
-
-          gain.gain.setValueAtTime(isHeavy ? 0.55 : 0.35, t);
-          gain.gain.linearRampToValueAtTime(0.01, t + dur);
-
-          osc.connect(filter);
-          filter.connect(gain);
-          gain.connect(this.output || this.ctx.destination);
-
-          osc.start(t);
-          osc.stop(t + dur);
-        } catch(e) {}
+          const Context = window.AudioContext || window.webkitAudioContext;
+          if (!Context) return;
+          if (!this.ctx) this.ctx = new Context();
+          if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
+        } catch {} // Audio can be unavailable in an embedded or locked browser.
       }
-
-      playStaffHit(isHeavy = false) {
-        if (!this.ctx || this.muted || this.paused || this.volume === 0) return;
+      cue(name, options) {
         try {
-          const t = this.ctx.currentTime;
-          const osc1 = this.ctx.createOscillator();
-          const gain1 = this.ctx.createGain();
-          osc1.type = isHeavy ? 'square' : 'triangle';
-          osc1.frequency.setValueAtTime(isHeavy ? 350 : 620, t);
-          osc1.frequency.exponentialRampToValueAtTime(110, t + 0.22);
-          gain1.gain.setValueAtTime(isHeavy ? 0.65 : 0.45, t);
-          gain1.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
-          osc1.connect(gain1);
-          gain1.connect(this.output || this.ctx.destination);
-          osc1.start(t);
-          osc1.stop(t + 0.22);
-        } catch(e) {}
+          return this.mix ? this.mix.play(name, options) : this.fallbackCue?.(name);
+        } catch { return false; }
       }
-
-      playStaffSmash(isTitanic = false) {
-        if (!this.ctx || this.muted || this.paused || this.volume === 0) return;
-        try {
-          const t = this.ctx.currentTime;
-          const osc = this.ctx.createOscillator();
-          const gain = this.ctx.createGain();
-          osc.type = 'sawtooth';
-          osc.frequency.setValueAtTime(isTitanic ? 180 : 260, t);
-          osc.frequency.exponentialRampToValueAtTime(20, t + (isTitanic ? 0.7 : 0.45));
-
-          gain.gain.setValueAtTime(isTitanic ? 0.9 : 0.65, t);
-          gain.gain.exponentialRampToValueAtTime(0.001, t + (isTitanic ? 0.7 : 0.45));
-
-          osc.connect(gain);
-          gain.connect(this.output || this.ctx.destination);
-          osc.start(t);
-          osc.stop(t + (isTitanic ? 0.7 : 0.45));
-        } catch(e) {}
-      }
-
-      playHoundBark() {
-        if (!this.ctx || this.muted || this.paused || this.volume === 0) return;
-        try {
-          const t = this.ctx.currentTime;
-          const osc = this.ctx.createOscillator();
-          const gain = this.ctx.createGain();
-          osc.type = 'sawtooth';
-          osc.frequency.setValueAtTime(420, t);
-          osc.frequency.exponentialRampToValueAtTime(180, t + 0.14);
-          gain.gain.setValueAtTime(0.5, t);
-          gain.gain.exponentialRampToValueAtTime(0.01, t + 0.14);
-          osc.connect(gain);
-          gain.connect(this.output || this.ctx.destination);
-          osc.start(t);
-          osc.stop(t + 0.14);
-        } catch(e) {}
-      }
-
-      playAnvilClang() {
-        if (!this.ctx || this.muted || this.paused || this.volume === 0) return;
-        try {
-          const t = this.ctx.currentTime;
-          const osc = this.ctx.createOscillator();
-          const gain = this.ctx.createGain();
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(987.77, t);
-          osc.frequency.exponentialRampToValueAtTime(440, t + 0.35);
-          gain.gain.setValueAtTime(0.5, t);
-          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
-          osc.connect(gain);
-          gain.connect(this.output || this.ctx.destination);
-          osc.start(t);
-          osc.stop(t + 0.35);
-        } catch(e) {}
-      }
-
-      playBowShoot() {
-        if (!this.ctx || this.muted || this.paused || this.volume === 0) return;
-        try {
-          const t = this.ctx.currentTime;
-          const osc = this.ctx.createOscillator();
-          const gain = this.ctx.createGain();
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(680, t);
-          osc.frequency.exponentialRampToValueAtTime(140, t + 0.18);
-          gain.gain.setValueAtTime(0.45, t);
-          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
-          osc.connect(gain);
-          gain.connect(this.output || this.ctx.destination);
-          osc.start(t);
-          osc.stop(t + 0.18);
-        } catch(e) {}
-      }
-
-      playGong() {
-        if (!this.ctx || this.muted || this.paused || this.volume === 0) return;
-        try {
-          const t = this.ctx.currentTime;
-          const freqs = [180, 260, 390, 520];
-          freqs.forEach((freq, idx) => {
-            const osc = this.ctx.createOscillator();
-            const gain = this.ctx.createGain();
-            osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
-            osc.frequency.setValueAtTime(freq, t);
-            osc.frequency.exponentialRampToValueAtTime(freq * 0.96, t + 2.2);
-
-            gain.gain.setValueAtTime(0.35 / (idx + 1), t);
-            gain.gain.exponentialRampToValueAtTime(0.0001, t + 2.2);
-
-            osc.connect(gain);
-            gain.connect(this.output || this.ctx.destination);
-            osc.start(t);
-            osc.stop(t + 2.2);
-          });
-        } catch(e) {}
-      }
-
-      playJadeChime() {
-        if (!this.ctx || this.muted || this.paused || this.volume === 0) return;
-        try {
-          const t = this.ctx.currentTime;
-          const freqs = [523.25, 659.25, 783.99, 1046.5];
-          freqs.forEach((f, i) => {
-            const osc = this.ctx.createOscillator();
-            const gain = this.ctx.createGain();
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(f, t + i * 0.06);
-
-            gain.gain.setValueAtTime(0.25, t + i * 0.06);
-            gain.gain.exponentialRampToValueAtTime(0.001, t + i * 0.06 + 1.2);
-
-            osc.connect(gain);
-            gain.connect(this.output || this.ctx.destination);
-            osc.start(t + i * 0.06);
-            osc.stop(t + i * 0.06 + 1.2);
-          });
-        } catch(e) {}
-      }
-
-      playPeachBite() {
-        if (!this.ctx || this.muted || this.paused || this.volume === 0) return;
-        try {
-          const t = this.ctx.currentTime;
-          const bufferSize = this.ctx.sampleRate * 0.12;
-          const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
-          const data = buffer.getChannelData(0);
-          for (let i = 0; i < bufferSize; i++) {
-            data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.3));
-          }
-          const noise = this.ctx.createBufferSource();
-          noise.buffer = buffer;
-          const gain = this.ctx.createGain();
-          gain.gain.setValueAtTime(0.45, t);
-          gain.gain.exponentialRampToValueAtTime(0.01, t + 0.12);
-          noise.connect(gain);
-          gain.connect(this.output || this.ctx.destination);
-          noise.start(t);
-
-          setTimeout(() => this.playJadeChime(), 100);
-        } catch(e) {}
-      }
-
-      playDash() {
-        if (!this.ctx || this.muted || this.paused || this.volume === 0) return;
-        try {
-          const t = this.ctx.currentTime;
-          const osc = this.ctx.createOscillator();
-          const gain = this.ctx.createGain();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(650, t);
-          osc.frequency.exponentialRampToValueAtTime(180, t + 0.2);
-          gain.gain.setValueAtTime(0.28, t);
-          gain.gain.linearRampToValueAtTime(0.001, t + 0.2);
-          osc.connect(gain);
-          gain.connect(this.output || this.ctx.destination);
-          osc.start(t);
-          osc.stop(t + 0.2);
-        } catch(e) {}
-      }
-
-      playLightning() {
-        if (!this.ctx || this.muted || this.paused || this.volume === 0) return;
-        try {
-          const t = this.ctx.currentTime;
-          const osc = this.ctx.createOscillator();
-          const gain = this.ctx.createGain();
-          osc.type = 'sawtooth';
-          osc.frequency.setValueAtTime(480, t);
-          osc.frequency.exponentialRampToValueAtTime(70, t + 0.25);
-          gain.gain.setValueAtTime(0.48, t);
-          gain.gain.exponentialRampToValueAtTime(0.01, t + 0.25);
-          osc.connect(gain);
-          gain.connect(this.output || this.ctx.destination);
-          osc.start(t);
-          osc.stop(t + 0.25);
-        } catch(e) {}
-      }
-
-      playFire() {
-        if (!this.ctx || this.muted || this.paused || this.volume === 0) return;
-        try {
-          const t = this.ctx.currentTime;
-          const osc = this.ctx.createOscillator();
-          const gain = this.ctx.createGain();
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(260, t);
-          osc.frequency.linearRampToValueAtTime(100, t + 0.3);
-          gain.gain.setValueAtTime(0.38, t);
-          gain.gain.exponentialRampToValueAtTime(0.01, t + 0.3);
-          osc.connect(gain);
-          gain.connect(this.output || this.ctx.destination);
-          osc.start(t);
-          osc.stop(t + 0.3);
-        } catch(e) {}
-      }
-
-      playAwaken() {
-        if (!this.ctx || this.muted || this.paused || this.volume === 0) return;
-        this.playGong();
-        setTimeout(() => this.playJadeChime(), 150);
-      }
+      playStaffSwing(combo, heavy) { this.cue('swing', {pitch:heavy?.8:combo===1?.94:1}); }
+      playStaffHit(heavy) { this.cue(heavy?'finish':'hit'); }
+      playStaffSmash(heavy) { this.cue('smash', {pitch:heavy?.89:1.08}); }
+      playHoundBark() { this.cue('roar'); }
+      playAnvilClang() { this.cue('guard'); }
+      playBowShoot() { this.cue('bow'); }
+      playGong() { this.cue('gong'); }
+      playJadeChime() { this.cue('jade'); }
+      playPeachBite() { this.cue('heal'); }
+      playDash() { this.cue('dash'); }
+      playLightning() { this.cue('bolt'); }
+      playFire() { this.cue('fire'); }
+      playAwaken() { this.cue('awaken'); }
     }
 
     const sound = new SoundEngine();
-    window.addEventListener('click', () => sound.init(), { once: true });
-    window.addEventListener('keydown', () => sound.init(), { once: true });
+    // A browser can interrupt the context again after a phone call or app switch.
+    function unlockAudio() {
+      if (!sound.ctx || sound.ctx.state !== 'running') sound.init();
+    }
+    for (const event of ['keydown','touchend','pointerup','click']) {
+      window.addEventListener(event, unlockAudio, {capture:true, passive:true});
+    }
 
     function toggleMute() { journeyCombat.toggleMute(); }
 
@@ -5304,6 +5090,17 @@ function createStaffArts() {
         if (this.isAttacking) {
           this.attackDuration -= dt;
           const attackProgress = 1 - (this.attackDuration / this.attackMaxDuration);
+          // Start the air pass just before the authored contact frame. A miss
+          // still sweeps through the air, but can never produce an armor hit.
+          const strike = this.pendingAttack;
+          if (strike && !strike.swingPlayed) {
+            const contact = strike.ruyiContactProfile?.mode === 'ring' ? .12 : strike.contactAt;
+            if ((contact - attackProgress) * this.attackMaxDuration <= (strike.isTitan ? .16 : .122)) {
+              strike.swingPlayed = true;
+              if (strike.comboMove?.id === 'long_thrust') sound.cue('thrust');
+              else sound.playStaffSwing(strike.currentCombo, strike.isTitan);
+            }
+          }
           if (this.pendingAttack?.ruyiContactProfile?.mode === 'ring') {
             const authoredSweepProgress = getRuyiAuthoredProgress(
               attackProgress,
@@ -5452,7 +5249,6 @@ function createStaffArts() {
           this.facing = dx < 0 ? -1 : 1;
         }
 
-        sound.playStaffSwing(currentCombo, isTitan);
 
         let baseDmg = isErlang ? 50 : (isTitan ? 140 : 55);
         // Wukong melee reach is now the authored staff-tip distance, not a
@@ -5557,6 +5353,10 @@ function createStaffArts() {
         this.activeRuyiContactProfile = ruyiContactProfile;
         this.activeAttackReach = reach;
         this.activeAttackContactAt = ruyiContactAt;
+        const windup = this.attackMaxDuration * ruyiContactAt;
+        if (attackToken === 'X' || (currentCombo === 2 && ruyiContactProfile?.mode !== 'ring')) {
+          sound.cue('charge', {duration:windup,group:'windup',level:attackToken === 'X'?1:.72});
+        }
         this.pendingAttack = {
           baseDmg,
           reach,
@@ -5581,7 +5381,11 @@ function createStaffArts() {
         if (!pending) return;
         const { baseDmg, reach, arc, currentCombo, isTitan, isExtend, fxColor, slashType, formProfile, attackAngle, isErlang, comboMove, ruyiContactProfile } = pending;
         const isProgressiveSweep = ruyiContactProfile?.mode === 'ring' && sweepProgress !== null;
-        if (!isProgressiveSweep) this.pendingAttack = null;
+        if (!isProgressiveSweep) {
+          this.pendingAttack = null;
+          sound.mix?.stop('windup');
+          if (ruyiContactProfile?.mode === 'slam') sound.cue('slam',{pitch:isTitan?.89:1.08});
+        }
         if (isProgressiveSweep && !pending.hitTargets) pending.hitTargets = new Set();
         let hitAny = false;
         let impactFxBudget = 3;
@@ -5745,9 +5549,9 @@ function createStaffArts() {
         });
 
         if (hitAny) {
-          sound.playStaffHit(isTitan);
-          if (currentCombo === 2 || isTitan) sound.playStaffSmash(isTitan);
           if (!pending.contactFeedbackPlayed) {
+            if (ruyiContactProfile?.mode === 'slam') sound.cue('hit',{level:.52});
+            else sound.playStaffHit(isTitan || (currentCombo === 2 && comboMove?.id !== 'long_thrust'));
             createScreenShake(currentCombo === 2 ? (isTitan ? 8 : 5) : (currentCombo === 1 ? 3 : 2));
             beginConfirmedMeleeHitStop(currentCombo === 2 || isTitan ? .095 : .055);
             pending.contactFeedbackPlayed = true;
@@ -6144,7 +5948,7 @@ function createStaffArts() {
         const weaponProfile = RUYI_WEAPON_PROFILES[this.weaponStyle] || RUYI_WEAPON_PROFILES.normal;
         const weaponLevel = combatRank(this.boons.weapon?.level);
         const isTitan = weaponProfile.id === 'titan';
-        sound.playStaffSwing(2, isTitan);
+        sound.cue('charge',{duration:this.specialMaxDuration*.20,group:'windup'});
 
         const worldMouseX = gameState.mouse.x - viewWidth / 2 + this.x;
         const worldMouseY = gameState.mouse.y - viewHeight / 2 + this.y;
@@ -6202,6 +6006,8 @@ function createStaffArts() {
           return;
         }
         const { angle, maxRange, baseDmg, fxColor, isTitan, weaponProfile, formProfile } = pending;
+        sound.mix?.stop('windup');
+        sound.cue('throw');
         const projectile = new RuyiBoomerangProjectile(this, angle, maxRange, baseDmg, fxColor, weaponProfile, formProfile);
         projectiles.push(projectile);
         this.onRuyiCreated(projectile);
@@ -6479,7 +6285,7 @@ function createStaffArts() {
         this.qi -= 75;
         this.castCooldown = 1.0;
 
-        sound.playJadeChime();
+        sound.cue('charge',{duration:.35});
 
         const worldMouseX = gameState.mouse.x - viewWidth / 2 + this.x;
         const worldMouseY = gameState.mouse.y - viewHeight / 2 + this.y;
@@ -6619,6 +6425,7 @@ function createStaffArts() {
           if (this.staffArt.id !== 'spin' || this.dashCharges <= 0) return;
           this.staffArt = null;
           staffArts.cancelQueue();
+          sound.mix?.stop('spin');
         }
         // Briefly buffer a tap during the end of an attack, ahead of auto-repeat.
         if (!this.isDashing && (this.isAttacking || this.isCastingSpell || this.isSpecialActive)) {
@@ -6864,6 +6671,7 @@ function createStaffArts() {
           if (amount <= 0) { updateHUD(); return; }
         }
 
+        if (amount > 0) sound.cue('hurt');
         this.hp = Math.max(0, this.hp - amount);
         this.invulnTimer = Math.max(this.invulnTimer, 0.55);
         createScreenShake(5);
@@ -8667,7 +8475,7 @@ function createStaffArts() {
             sound.playGong();
             createScreenShake(14);
           } else {
-            sound.playGong();
+            sound.cue('fall',{pan:(this.x-player.x)/540});
           }
 
           fxList.push(new DeathSoulFX(this.x, this.y, this.typeKey, this.radius));
@@ -8690,6 +8498,7 @@ function createStaffArts() {
         if (!attack) return;
         this.pendingBossAttack = null;
         const angle = attack.angle;
+        if (!attack.type.startsWith('campaign_')) sound.cue('bolt',{pan:(this.x-player.x)/560});
         if (attack.type === 'campaign_ranged') {
           const count = attack.profile.projectiles;
           const spread = count <= 3 ? 0.17 : 0.12;
@@ -8724,6 +8533,7 @@ function createStaffArts() {
           createScreenShake(7);
           sound.playStaffSmash(true);
         } else if (attack.type === 'campaign_mobility') {
+          sound.cue(attack.profile.mobility==='leap'?'smash':'burst',{level:.8,pan:(attack.targetX-player.x)/560});
           this.x = attack.targetX;
           this.y = attack.targetY;
           this.mobilityLift = 0;
@@ -8920,12 +8730,15 @@ function createStaffArts() {
         this.attackTimer += dt;
 
         if (JourneyBeasts.isBeast(this)) {
+          const winding = this.intent?.windup;
           JourneyBeasts.advance(this, target, dt, speedMod, (fox, angle) => {
             const shot = new Projectile(fox.x, fox.y, Math.cos(angle)*315, Math.sin(angle)*315, 11, '#eb87ff');
+            sound.cue('bolt',{pan:(fox.x-player.x)/540,pitch:1.21});
             shot.foxfire = true;
             shot.life = 2.5;
             projectiles.push(shot);
           });
+          if (winding > 0 && this.intent?.windup === 0) sound.cue('roar',{pitch:.78,pan:(this.x-player.x)/540});
         } else if (this.isBuddhaBoss) {
           if (this.telegraphZone) {
             this.telegraphZone.timer -= dt;
@@ -9147,6 +8960,7 @@ function createStaffArts() {
               const action = sequence[this.campaignActionIndex % sequence.length];
               this.campaignActionIndex++;
               this.campaignAction = action;
+              if(action==='aoe') sound.cue('warning',{pitch:this.typeKey==='campaign_bull_king'?.74:1,pan:(this.x-player.x)/560});
               this.state = action;
               this.isAttacking = true;
               this.attackAngle = angleToTarget;
@@ -9193,7 +9007,8 @@ function createStaffArts() {
             const roll = Math.random();
 
             if (roll < 0.5) {
-              sound.playLightning();
+              // The bolt belongs to resolveBossAttack, after the windup.
+              sound.cue('warning',{pitch:1.3,pan:(this.x-player.x)/560});
               this.state = 'thrust';
               this.pendingBossAttack = { type: 'erlang_thrust', angle: angleToTarget, contactAt: 0.52 };
             } else {
@@ -9280,7 +9095,7 @@ function createStaffArts() {
 
           if (this.isAttacking && !this.shotFired && this.attackDuration <= 0.22) {
             this.shotFired = true;
-            sound.playBowShoot();
+            sound.cue('bow',{pan:(this.x-player.x)/560});
             projectiles.push(new Projectile(this.x, this.y, Math.cos(this.attackAngle) * 360, Math.sin(this.attackAngle) * 360, 24, '#facc15', true));
             fxList.push(new RadialSparksFX(this.x, this.y, 8, '#facc15', 35));
           }
@@ -9392,7 +9207,7 @@ function createStaffArts() {
 
           if (this.isAttacking && !this.shotFired && this.attackDuration <= 0.2) {
             this.shotFired = true;
-            sound.playStaffSwing(2, true);
+            sound.cue('enemy',{pitch:.72,pan:(this.x-player.x)/500});
             createScreenShake(10);
             fxList.push(new ElementalSlashFX(this.x, this.y, this.attackAngle, 'golden', 190));
             if (distToTarget <= 125) {
@@ -9428,14 +9243,14 @@ function createStaffArts() {
           if (this.isAttacking && !this.shotFired && this.attackDuration <= 0.16) {
             this.shotFired = true;
             if (this.typeKey === 'tianbing') {
-              sound.playStaffSwing(0, false);
+              sound.cue('enemy',{pan:(this.x-player.x)/500});
               fxList.push(new EnemySpearThrustFX(this.x, this.y, this.attackAngle, 85, '#facc15'));
               if (distToTarget <= reach + target.radius + 22) {
                 target.takeDamage(18);
                 fxList.push(new RadialSparksFX(target.x, target.y, 10, '#facc15', 40));
               }
             } else {
-              sound.playStaffSwing(0, false);
+              sound.cue('enemy',{pan:(this.x-player.x)/500});
               fxList.push(new EnemyClawSwipeFX(this.x, this.y, this.attackAngle, 65, '#ef4444'));
               if (distToTarget <= reach + target.radius + 22) target.takeDamage(15);
             }
@@ -10250,7 +10065,7 @@ function createStaffArts() {
             this.owner.onRuyiCatch(this);
           }
           this.alive = false;
-          sound.playJadeChime();
+          sound.cue('catch');
           fxList.push(new RadialSparksFX(this.owner.x, this.owner.y, 5, '#fde68a', 24));
         }
       }
@@ -11359,7 +11174,7 @@ function createStaffArts() {
             this.targetEnemy.knockbackX += Math.cos(ang) * 90;
             this.targetEnemy.knockbackY += Math.sin(ang) * 90;
             fxList.push(new SlashSparksFX(this.targetEnemy.x, this.targetEnemy.y, ang, getAlignmentPath() === 'neutral' ? '#facc15' : getAlignmentPalette().primary));
-            sound.playStaffSwing(0, false);
+            sound.cue('enemy',{pan:(this.x-player.x)/500});
           }
         }
       }
@@ -13614,7 +13429,6 @@ function createStaffArts() {
             floatingTexts.push(new FloatingText(player.x, player.y - 70, uiText('定海神珍认主 · 如意金箍棒！', 'The Sea-Calming Treasure chooses its master · Ruyi Jingu Bang!'), '#facc15', 23));
           }
           gameState.chamberCleared = true;
-          sound.playGong();
           window.NanoAssets?.hooks?.audio?.gateClear?.();
           setupExitGates();
         }
@@ -13623,7 +13437,6 @@ function createStaffArts() {
           const anyAlive = enemies.some(e => !e.isAlly && (e.alive || e.isDying));
           if (!anyAlive) {
             gameState.chamberCleared = true;
-            sound.playGong();
             window.NanoAssets?.hooks?.audio?.gateClear?.();
             setupExitGates();
           }

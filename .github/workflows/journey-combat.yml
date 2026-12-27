@@ -41,7 +41,7 @@ jobs:
           preview=$!
           trap 'kill "$preview"' EXIT
           curl --retry 6 --retry-connrefused --fail --silent --output /dev/null "$JOURNEY_URL"
-          for suite in combat cast touch sage myth staff run bank rollback; do
+          for suite in combat audio cast touch sage myth staff run bank rollback; do
             node "tools/journey-$suite-browser-tests.mjs"
           done
           CHAPTERS=18,67 GEAR=lean,regular REQUIRE_CLEAR=1 \

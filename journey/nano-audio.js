@@ -162,6 +162,9 @@
 
   function createController(sound, getGameState) {
     const stateFn = typeof getGameState === 'function' ? getGameState : () => null;
+    // Cosmetic variation must never consume the loot / encounter RNG.
+    let seed = 0x351a2;
+    const audioRandom = () => (seed = (Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
     const originals = new Map();
     const lastFired = new Map();
     const activeVoiceEnds = [];
@@ -186,7 +189,7 @@
       if (!installed || !sound) return false;
       if (!sound.ctx || sound.muted || sound.paused || isHidden() || sound.volume <= 0) return false;
       if (!Number.isFinite(sound.volume)) return false;
-      if (!sound.output) return false;
+      if (!sound.output || sound.ctx.state==='suspended' || sound.ctx.state==='interrupted') return false;
       return true;
     }
 
@@ -235,14 +238,14 @@
 
       const white = ctx.createBuffer(1, length, sr);
       const wData = white.getChannelData(0);
-      for (let i = 0; i < length; i++) wData[i] = Math.random() * 2 - 1;
+      for (let i = 0; i < length; i++) wData[i] = audioRandom() * 2 - 1;
 
       const pink = ctx.createBuffer(1, length, sr);
       const pData = pink.getChannelData(0);
       let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
       let peak = 0.001;
       for (let i = 0; i < length; i++) {
-        const w = Math.random() * 2 - 1;
+        const w = audioRandom() * 2 - 1;
         b0 = 0.99886 * b0 + w * 0.0555179;
         b1 = 0.99332 * b1 + w * 0.0750759;
         b2 = 0.96900 * b2 + w * 0.1538520;
@@ -287,7 +290,7 @@
     function ensureBus() {
       if (!canPlay()) return null;
       const ctx = sound.ctx;
-      const output = sound.output;
+      const output = sound.mix?.input || sound.output;
       if (boundCtx === ctx && boundOutput === output && bus) return bus;
 
       disposeAmbience();
@@ -450,7 +453,7 @@
           bp.connect(nGain);
           nGain.connect(target);
           trackVoice(nSrc, [bp, nGain], delay + hitDur);
-          nSrc.start(t, Math.random() * 1.1, hitDur + 0.01);
+          nSrc.start(t, audioRandom() * 1.1, hitDur + 0.01);
         }
         return true;
       } catch (_) {
@@ -519,7 +522,7 @@
           hp.connect(ng);
           ng.connect(target);
           trackVoice(nSrc, [hp, ng], delay + sDur);
-          nSrc.start(t, Math.random() * 0.9, sDur + 0.02);
+          nSrc.start(t, audioRandom() * 0.9, sDur + 0.02);
         }
 
         return startedAny;
@@ -590,7 +593,7 @@
           bp.connect(bGain);
           bGain.connect(target);
           trackVoice(bSrc, [bp, bGain], delay + dur);
-          bSrc.start(t, Math.random() * 0.8);
+          bSrc.start(t, audioRandom() * 0.8);
           bSrc.stop(t + dur + 0.02);
         }
         return true;
@@ -643,7 +646,7 @@
         maybePan(ctx, gain, opts.pan || 0, nodes).connect(target);
 
         trackVoice(src, nodes, delay + dur);
-        const offset = Math.random() * Math.max(0.05, buf.duration - dur - 0.05);
+        const offset = audioRandom() * Math.max(0.05, buf.duration - dur - 0.05);
         src.start(t, offset, dur + 0.02);
         return true;
       } catch (_) {
@@ -721,7 +724,7 @@
         hp.connect(g);
         g.connect(target);
         trackVoice(src, [hp, g], delay + dur);
-        src.start(t, Math.random() * 1.4, dur + 0.01);
+        src.start(t, audioRandom() * 1.4, dur + 0.01);
         return true;
       } catch (_) {
         return false;
@@ -960,6 +963,7 @@
 
     function gateClear() {
       if (!canPlay() || !checkCooldown('gateClear')) return false;
+      if (sound.mix) return sound.cue('clear');
       // Celebratory ascending D-major pentatonic guzheng arpeggio.
       const arp = [293.66, 329.63, 369.99, 440.00, 493.88, 587.33, 659.25, 739.99, 880.00];
       for (let i = 0; i < arp.length; i++) {
@@ -1076,7 +1080,7 @@
           droneFilter.frequency.setValueAtTime(p.droneFilter, ctx.currentTime);
 
           const droneGain = ctx.createGain();
-          droneGain.gain.setValueAtTime(p.droneGain, ctx.currentTime);
+          droneGain.gain.setValueAtTime(p.droneGain*.35, ctx.currentTime);
 
           droneA.connect(droneFilter);
           droneB.connect(droneFilter);
@@ -1109,9 +1113,9 @@
           ambience.droneA.frequency.setTargetAtTime(p.droneFreqA, now, 0.8);
           ambience.droneB.frequency.setTargetAtTime(p.droneFreqB, now, 0.8);
           ambience.droneFilter.frequency.setTargetAtTime(p.droneFilter, now, 0.8);
-          ambience.droneGain.gain.setTargetAtTime(p.droneGain, now, 0.8);
+          ambience.droneGain.gain.setTargetAtTime(p.droneGain*.35, now, 0.8);
           currentBiomeKey = profileKey;
-          ambienceMoteTimer = 2.5 + Math.random() * 2.5;
+          ambienceMoteTimer = 2.5 + audioRandom() * 2.5;
         } catch (_) {}
       }
       return ambience;
@@ -1120,8 +1124,8 @@
     function playAmbientMote(profile) {
       if (!canPlay() || !canAllocateVoice(3)) return;
       const scale = profile.moteScale;
-      const freq = scale[Math.floor(Math.random() * scale.length)];
-      const pan = (Math.random() * 1.4 - 0.7);
+      const freq = scale[Math.floor(audioRandom() * scale.length)];
+      const pan = (audioRandom() * 1.4 - 0.7);
       if (profile.moteKind === 'guzheng') {
         playGuzheng(freq, 0, { duration: 1.4, gain: 0.022, bendSemitones: 0.15, brightness: 3.4, pan });
       } else if (profile.moteKind === 'bell') {
@@ -1129,7 +1133,7 @@
       } else if (profile.moteKind === 'xiao') {
         playXiaoFlute(freq, 0, { duration: 1.9, attack: 0.35, gain: 0.020, pan });
       } else if (profile.moteKind === 'ember') {
-        playCrackle(0, { freq: 1800 + Math.random() * 1800, duration: 0.028, gain: 0.022 });
+        playCrackle(0, { freq: 1800 + audioRandom() * 1800, duration: 0.028, gain: 0.022 });
       } else {
         playJadePing(freq, 0, { crystal: true, duration: 1.1, gain: 0.018, pan });
       }
@@ -1150,7 +1154,7 @@
       if (!ambienceActive) {
         try {
           a.master.gain.cancelScheduledValues(sound.ctx.currentTime);
-          a.master.gain.setTargetAtTime(0.85, sound.ctx.currentTime, 0.45);
+          a.master.gain.setTargetAtTime(0.52, sound.ctx.currentTime, 0.45);
           ambienceActive = true;
         } catch (_) {}
       }
@@ -1163,7 +1167,7 @@
         const profile = BIOME_PROFILES[key] || BIOME_PROFILES.mountain;
         playAmbientMote(profile);
         const [minT, maxT] = profile.moteInterval;
-        ambienceMoteTimer = minT + Math.random() * (maxT - minT);
+        ambienceMoteTimer = minT + audioRandom() * (maxT - minT);
       }
       return true;
     }
@@ -1249,6 +1253,29 @@
       }
     };
 
+    // A missing impact script or failed Web Audio node must still leave
+    // action feedback. Share the same cooldowns as the legacy entry points.
+    const fallback = {
+      swing:'playStaffSwing', spin:'playStaffSwing', thrust:'playStaffSwing', throw:'playStaffSwing',
+      enemy:'playStaffSwing', hit:'playStaffHit', spinHit:'playStaffHit', finish:'playStaffHit',
+      fall:'playStaffHit', hurt:'playStaffHit', quake:'playStaffSmash', slam:'playStaffSmash',
+      smash:'playStaffSmash', charge:'playSilkWhoosh', inhale:'playSilkWhoosh', vortex:'playGong',
+      burst:'playFire', fire:'playFire', guard:'playAnvilClang', catch:'playAnvilClang',
+      bow:'playBowShoot', roar:'playHoundBark', dash:'playDash', warning:'playGong',
+      awaken:'playAwaken', magic:'playJadeChime', jade:'playJadeChime', heal:'playPeachBite',
+      gong:'playGong', bolt:'playLightning', clear:'playJadeChime'
+    };
+    sound.fallbackCue = name => {
+      if (!canPlay()) return false;
+      const method = fallback[name];
+      if (method === 'playSilkWhoosh') {
+        if (!checkCooldown('charge', .1)) return false;
+        return playSilkWhoosh(0, {freqStart:260, freqEnd:1700, duration:.22, gain:.1});
+      }
+      if (!method) return false;
+      enhancers[method]();
+      return true;
+    };
     for (let i = 0; i < WRAPPED_METHODS.length; i++) {
       const name = WRAPPED_METHODS[i];
       if (typeof sound[name] !== 'function') continue;
@@ -1256,6 +1283,9 @@
       originals.set(name, orig);
       sound[name] = function () {
         if (!canPlay()) return;
+        // The impact mixer already supplies the attack, body and decay.
+        // Use the older instruments only as a fallback if its script failed.
+        if (sound.cue) return orig.apply(this, arguments);
         const result = orig.apply(this, arguments);
         if (enhancers[name]) enhancers[name].apply(this, arguments);
         return result;
@@ -1297,6 +1327,7 @@
           sound[name] = orig;
         }
         originals.clear();
+        delete sound.fallbackCue;
         if (typeof document !== 'undefined' && document.removeEventListener) {
           document.removeEventListener('visibilitychange', onVisibilityChange);
         }

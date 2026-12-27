@@ -467,7 +467,21 @@ function warrior(k,m){
     o('lamp',fire,0,19,22*broad,2.5,2.5,1.6);
   }
   if(kind==='monk')for(let j=0;j<9;j++)o('orb',w==='cymbals'?gold:ivory,(j-4)*4,20+(j-4)**2*.6,17-abs(j-4),3.2,3.2,3.2);
-  if(w==='plumes'||w==='eyes'||w==='nine'||w==='ice'||w==='fire'||w==='sand'){
+  if(w==='sand'){
+    // The three rhinos fight together. Separate Dust's two hanging
+    // standards from Heat's radial headdress even without their colors.
+    for(const side of sides){
+      const x=side*38;
+      b('club',ink,side*11,14,-15,x,77,-22,2.2);
+      b('horn',gold,x,77,-22,x+side*5,88,-22,3);
+      b('club',gold,x-side*6,72,-22,x+side*19,72,-22,1.6);
+      const swing=side*(walk*4+wind*6+sin(t*3)*1.7);
+      b(k.cast?'brocade':'leaf',cloth,x+side*7,72,-22,x+side*7+swing,36,-25,11,1.6);
+      b('leaf',gold,x+side*7,68,-19,x+side*7+swing,41,-22,6,1.2);
+      o('lamp',fire,x+side*7+swing*.5,55,-19,3,4,1);
+    }
+  }
+  if(w==='plumes'||w==='eyes'||w==='nine'||w==='ice'||w==='fire'){
     const n=w==='nine'?8:w==='plumes'?15:w==='eyes'?19:7;
     for(let j=0;j<n;j++){
       const a=(j/(n-1)-.5)*PI*1.3;
@@ -478,7 +492,7 @@ function warrior(k,m){
         k.push(r*x,44+y*r,-6,-.18,x*.42,0,.53);
         face(k,m,'lion');k.pop();
       }else{
-        b(w==='ice'?'spike':'leaf',w==='sand'?gold:cloth,x*7,26,-15,x*r,36+r*y,-25,6,3);
+        b(w==='ice'?'spike':'leaf',cloth,x*7,26,-15,x*r,36+r*y,-25,6,3);
         o('orb',gold,x*r*.86,36+r*y*.86,-20,5,5,4);
         o('lamp',tint,x*r*.86,36+r*y*.86,-17,3,4,3);
         if(w==='eyes')o('orb',ink,x*r*.86,36+r*y*.86,-14,1.2,2,1);

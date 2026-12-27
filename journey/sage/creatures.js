@@ -417,6 +417,15 @@ export function creature(kit,e,p,time,reduced,dt=0){
     o('shell',gold,0,13,9.6*broad,2.8,1.4,3,PI/2);
     o('orb',ink,0,13,10.7*broad,1.65,1.85,.6);
   }
+  if(e.typeKey==='ngp_thunder_drum_colossus'){
+    for(const s of sides){
+      b('club',gold,s*8,17,-5,s*21,38,-11,1.5);
+      o('club',coat,s*21,38,-11,10,10,10,PI/2);
+      o('hoop',gold,s*21,38,-5.8,10,10,1);
+      o('orb',bone,s*21,38,-6,9,9,1);
+      o('hoop',ink,s*21,38,-4.8,5,5,1);
+    }
+  }
   if(bow&&kit.cast){
     // Back quiver, fletching and crossed baldric stay with the rib cage.
     b('sleeve',0x5d2d1e,3,2,-9,-15,31,-12,4);
@@ -475,7 +484,11 @@ export function creature(kit,e,p,time,reduced,dt=0){
       for(let i=0;i<4;i++)b('lock',i%2?coat:0x844728,s*9,4-i*3,6,s*(17-i),-i*5,-3,4);
     }else if(!stone){
       if(!scout)o('leaf',accent,s*12,-2,1,3,10,6,.2,0,.25*s);
-      if(e.typeKey==='ngp_frost_hare')b('lock',accent,s*6,14,0,s*11,37,-7,3.5);
+      if(e.typeKey==='ngp_lion_fang_brute'){
+        b('horn',bone,s*6,-4,12,s*12,-16,17,3.6);
+        for(let i=0;i<4;i++)b('lock',i%2?coat:accent,s*10,9-4*i,3,s*(26-i*2),12-i*9,-7,5);
+      }
+      else if(e.typeKey==='ngp_frost_hare')b('lock',accent,s*6,14,0,s*11,37,-7,3.5);
       else if(e.typeKey==='campaign_thorn_spirit'){
         b('horn',coat,s*8,12,0,s*14,27,-4,2.4);
         b('leaf',accent,s*11,18,0,s*20,27,2,3);

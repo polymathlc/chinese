@@ -1,5 +1,5 @@
 // Rehearse the two historical writers on the same isolated origin as the
-// candidate. Only the changed runtime files are substituted. No remote reads.
+// candidate. Load the real commit-specific scripts and models. No remote reads.
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
@@ -14,20 +14,36 @@ const prefix='@journey/staff/v1/';
 
 try {
   assert(['127.0.0.1','localhost'].includes(new URL(url).hostname));
-  const oldHtml=source(deployed,'index.html'),oldGuard=source(deployed,'combat-guardians.js');
-  const firstHtml=source(rc1,'index.html'),firstArts=source(rc1,'staff-arts.js');
+  // A historical page paired with the current combat-arts module can call
+  // sound.cue on a SoundEngine that predates it. Ignore query-string cache
+  // versions, and serve each writer's complete runtime from its Git tree.
+  const history={old:deployed,rc1};
+  const types={html:'text/html',js:'text/javascript',css:'text/css',webp:'image/webp',
+    bin:'application/octet-stream',glb:'model/gltf-binary'};
+  const assets=new Map();
+  for(const [build,sha] of Object.entries(history)){
+    const tree=execFileSync('git',['ls-tree','-r','--name-only',sha,'journey'],{cwd:root,encoding:'utf8'});
+    const paths=tree.trim().split('\n').map(f=>f.slice('journey/'.length));
+    assets.set(build,new Set(paths));
+  }
+  const cache=new Map();
+  const served=new Set();
   let version;
   const p=await browser.newPage({serviceWorkers:'block'});
   p.on('pageerror',e=>errors.push(e.message));
   await p.route('**/*',route=>{
     const link=route.request().url();
     if(!link.startsWith(url)||route.request().method()!=='GET')return route.abort();
-    if(link===url && version!=='candidate')
-      return route.fulfill({contentType:'text/html',body:version==='old'?oldHtml:firstHtml});
-    if(version==='rc1'&&link===url+'staff-arts.js')
-      return route.fulfill({contentType:'text/javascript',body:firstArts});
-    if(version==='old'&&link.startsWith(url+'combat-guardians.js'))
-      return route.fulfill({contentType:'text/javascript',body:oldGuard});
+    if(assets.has(version)){
+      const name=decodeURIComponent(new URL(link).pathname.slice(new URL(url).pathname.length))||'index.html';
+      if(!assets.get(version).has(name))return route.abort();
+      if(/\.(html|js|css)$/.test(name)||name.startsWith('sage/')){
+        const key=version+'/'+name;
+        if(!cache.has(key))cache.set(key,source(history[version],name));
+        served.add(key);
+        return route.fulfill({contentType:types[name.split('.').pop()],body:cache.get(key)});
+      }
+    }
     return route.continue();
   });
   await p.addInitScript(key=>{
@@ -220,6 +236,12 @@ try {
   await load('candidate');
   assert(await p.evaluate(()=>gameState.isNewGamePlus));
   assert.deepEqual(await snap(),all);
+  for(const build of Object.keys(history))for(const file of ['index.html','combat-arts.js','nano-audio.js','combat-guardians.js']){
+    assert(checked(build,file),build+' omitted '+file);
+  }
+  function checked(build,file){return served.has(build+'/'+file)}
+  assert(checked('rc1','staff-arts.js')&&checked('rc1','sage/stage.js'));
+  console.log('Both historical audio and combat runtimes served from their own Git commits');
   assert.deepEqual(errors,[]);
   console.log('All 15 scroll IDs and NG+ restored through legacy save');
   console.log('Legacy fresh start, current restart, NG+ and Erlang isolation passed');

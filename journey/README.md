@@ -51,6 +51,19 @@ To rebuild only the character assets with existing Three.js and Sharp packages, 
 
 Run `node --test tools/journey-{quiz,board,combat}-tests.mjs` in Bash or Zsh. With the local server running, run `node tools/journey-sage-browser-tests.mjs`, `node tools/journey-myth-browser-tests.mjs` and `node tools/journey-staff-browser-tests.mjs` with installed Playwright and Chrome. The second suite stages each boss chapter, checks all form spells, samples attack patterns and tests the chapter 32 story trigger and chapter 96 decision through the next quiz and reward. Set `PLAYWRIGHT_MODULE` to the Playwright entry file if needed. Set `JOURNEY_SCREENSHOTS` to an output directory to save captures. Browser tests block remote requests, use temporary browser profiles and exercise real game code with controlled enemy placements. The staff suite also clears the actual first wave with scripted inputs and verifies scroll choice, save/restore, elites, touch controls and boss resistance. Performance samples use the live animation loop.
 
+### Combat audio
+
+A gesture unlocks Web Audio. The title and pause menu share saved sound and volume controls. Pause, mute, page visibility and zero volume gate the mix. No audio recordings, sample downloads, external generators or model weights are required.
+
+#### Sound sources
+
+- `staff-foley.js` builds three stereo variations each for staff swishes, armor contacts, ground slams and charge rises. The code generates them from local noise, oscillator phases, a changing filter and a sequence of tiny impacts. No recorded waveforms or features extracted from recordings enter the generator. It uses its own random sequence and caches the 12 possible 24 kHz buffers on first use (1,221,120 bytes of PCM when full).
+- `impact-audio.js` contains the mix, original synthesized drums, metal resonances, creature calls, weather, spells and feedback. It keeps the last five of its 16 transient voices for player contacts. Ambience and guardian instruments in `nano-audio.js` remain separate. The shared limiter feeds the saved master volume.
+- Combat actions control timing. Windup follows the attack duration, a miss only plays the swing and confirmed hits come from the contact resolver. Whirlwind uses a quieter impact for each pulse.
+- If the staff generator is unavailable, the base mixer plays simpler synthesized instruments. If the mixer or its waveshaper fails, Nano supplies feedback when a usable audio context is available. Gameplay can run silently.
+
+Run `node tools/journey-audio-browser-tests.mjs` with the local Playwright setup used by the other browser suites. The test observes only the game master using an AudioWorklet on localhost. It does not access a microphone.
+
 ### Sculta cast
 
 The archer and patrols originally used procedural shapes in `sage/creatures.js` and `sage/forge.js`. The story, transformation and summon profiles live in `sage/myths.js`. Those rigs still drive local joint matrices. The normal 3D path now instances the meshes and embedded texture from `sage/cast.glb`. The loader in `sage/cast.js` supports only the packed format written by `tools/sculta/finish.py`. Missing cast data falls back to the built-in meshes. A missing Wukong pack falls back to classic. The staff runtime is inline in `index.html` so both modes have the same checkpoint and skill logic even offline.
