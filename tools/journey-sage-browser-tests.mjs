@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {join} from 'node:path';
-import {browser,dir,errors,open,url} from './journey-browser-fixture.mjs';
+import {browser,dir,errors,open,openLive,url} from './journey-browser-fixture.mjs';
 try{
   const p=await open();
   const step=n=>p.evaluate(n=>step(n),n);
@@ -172,7 +172,7 @@ try{
     gameState.reducedMotion&&player.staffArt?.id==='pull'));
   await missing.close();
   console.log('Classic roster and automatic fallback after failed geometry load passed');
-  const live=await open({},false);
+  const live=await openLive();
   await live.mouse.move(1180,450);
   await live.waitForTimeout(2100);
   await live.mouse.down();

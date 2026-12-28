@@ -9,6 +9,19 @@ permissions:
   contents: read
 jobs:
   combat:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: arena
+            suites: sage cast
+          - group: story
+            suites: myth run bank rollback
+          - group: skills
+            suites: staff
+          - group: impact
+            suites: combat audio touch stone
+    name: combat (${{ matrix.group }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -20,6 +33,7 @@ jobs:
         with:
           node-version: '22'
       - name: Check hero skills and existing question gates
+        if: matrix.group == 'skills'
         run: |
           node --test tools/journey-combat-tests.mjs tools/pwa-install-tests.mjs
           node tools/journey-quiz-tests.mjs
@@ -30,6 +44,7 @@ jobs:
           "$RUNNER_TEMP/journey-browser/node_modules/.bin/playwright" install --with-deps chromium
       - name: Play the production Wukong game
         env:
+          SUITES: ${{ matrix.suites }}
           PLAYWRIGHT_MODULE: ${{ runner.temp }}/journey-browser/node_modules/playwright/index.mjs
           JOURNEY_SCREENSHOTS: ${{ runner.temp }}/journey-combat-qa
           GAME_SCREENSHOTS: ${{ runner.temp }}/journey-combat-qa
@@ -41,16 +56,28 @@ jobs:
           preview=$!
           trap 'kill "$preview"' EXIT
           curl --retry 6 --retry-connrefused --fail --silent --output /dev/null "$JOURNEY_URL"
-          for suite in combat audio cast touch sage myth staff run bank rollback; do
+          for suite in $SUITES; do
+            echo "::group::$suite"
             node "tools/journey-$suite-browser-tests.mjs"
+            echo "::endgroup::"
           done
+      - name: Clear 48 chapter 18 and 67 encounters
+        if: matrix.group == 'impact'
+        env:
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/journey-browser/node_modules/playwright/index.mjs
+          PLAYWRIGHT_BROWSER_CHANNEL: chromium
+        run: |
+          python3 tools/serve-journey.py &
+          preview=$!
+          trap 'kill "$preview"' EXIT
+          curl --retry 6 --retry-connrefused --fail --silent --output /dev/null http://127.0.0.1:8765/journey/
           CHAPTERS=18,67 GEAR=lean,regular REQUIRE_CLEAR=1 \
             SEEDS=921,147,375,1,24,68,333,1024,1429,3698,12007,45021 \
             node tools/journey-balance-tests.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: journey-combat-browser
+          name: journey-combat-browser-${{ matrix.group }}
           path: ${{ runner.temp }}/journey-combat-qa
           if-no-files-found: ignore
           retention-days: 7

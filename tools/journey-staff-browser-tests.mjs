@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {join} from 'node:path';
-import {browser,dir,errors,open} from './journey-browser-fixture.mjs';
+import {browser,dir,errors,open,openLive} from './journey-browser-fixture.mjs';
 
 try{
   const p=await open();
@@ -236,7 +236,7 @@ try{
   assert(result.cleared&&result.quiz&&result.used.length===3);
   await battle.close();
   // Measure real RAF, independently of the stepped timing and capture runs.
-  const live=await open({},false);
+  const live=await openLive();
   await live.evaluate(()=>{
     startChamber(19);
     if(gameState.dialogueActive)skipBossDialogue();
@@ -246,9 +246,13 @@ try{
   const stats=await live.evaluate(async()=>{
     const samples=[],used=new Set(),start=performance.now();
     let last=start,peak=0;
-    const schedule=[[0,'2'],[850,'3'],[1650,'1'],[6300,'1']];
-    while(last<start+8000){
-      if(schedule.length&&last-start>=schedule[0][0]){
+    // gameLoop caps dt at 50 ms. On software WebGL a wall-clock key
+    // sequence can overwrite a queued art before the prior windup ends.
+    // Keep measuring wall time for FPS and enforce a real stall deadline.
+    const origin=window._nanoClock,schedule=[[0,'2'],[.85,'3'],[1.65,'1'],[6.3,'1']];
+    while(last-start<8000||window._nanoClock-origin<8){
+      if(last-start>90000)throw Error('Combat clock stalled at '+(window._nanoClock-origin));
+      if(schedule.length&&window._nanoClock-origin>=schedule[0][0]){
         const [,key]=schedule.shift();
         for(const type of ['keydown','keyup'])window.dispatchEvent(new KeyboardEvent(type,{key}));
       }
@@ -257,9 +261,9 @@ try{
       if(player.staffArt)used.add(player.staffArt.id);
     }
     const r=sageStage.renderer;
-    return {fps:Math.round(samples.length*10000/(last-start))/10,p95ms:samples.sort((a,b)=>a-b)[Math.floor(.95*samples.length)],peak,used:[...used],draws:r.info.render.calls,shadows:r.shadowMap.enabled,width:r.domElement.width};
+    return {wallSeconds:(last-start)/1000,gameSeconds:window._nanoClock-origin,fps:Math.round(samples.length*10000/(last-start))/10,p95ms:samples.sort((a,b)=>a-b)[Math.floor(.95*samples.length)],peak,used:[...used],draws:r.info.render.calls,shadows:r.shadowMap.enabled,width:r.domElement.width};
   });
-  console.log('Live Chrome, 1440×900, 8 seconds',stats);
+  console.log('Live Chrome, 1440×900, 8 game seconds',stats);
   assert.equal(stats.used.length,3);assert(stats.peak>=12);
   assert.deepEqual(errors,[]);
 }finally{await browser.close()}

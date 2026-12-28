@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {join} from 'node:path';
-import {browser,dir,errors,open} from './journey-browser-fixture.mjs';
+import {browser,dir,errors,open,openLive} from './journey-browser-fixture.mjs';
 
 // Jump via the real campaign entry point in a temporary offline profile.
 function encounter({chapter,erlang=false,action=1,distance=230,delay=5}){
@@ -176,7 +176,7 @@ try{
   }));
   console.log('Palm, half-health, Buddha choice, chapter 33 and chapter 36 gates passed');
   await p.close();
-  const live=await open({},false);
+  const live=await openLive();
   await live.evaluate(encounter,{chapter:96,delay:.1});
   await live.mouse.move(720,310);
   await live.waitForTimeout(1300);
