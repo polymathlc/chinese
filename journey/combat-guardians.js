@@ -92,6 +92,7 @@
     function avoid(p) {
       if (!active() || dodged || !p.isDashing || p.dashMaxDuration-p.dashDuration>.15) return;
       dodged=true;
+      env.perfect?.();
       add(3);
       root.NanoAssets?.hooks?.audio?.perfectDodge?.();
       root.NanoAssets?.hooks?.gameplay?.recordPerfectDodge?.(p);
@@ -330,6 +331,8 @@
       drawRadar();
     }
     return { tick, draw, strike, defeated, avoid, absorb, dashStart, reset, hud,
+      visuals:()=>game.chamberCleared||game.isStoryChamber?null:
+        {charge,shield,flashes,drops,burst,id:path().id,color:path().color},
       state:()=>({charge,shield,kills,drops:drops.length,clock}) };
   }
   root.JourneyGuardians={paths,sanitize,purchase,chain,create};

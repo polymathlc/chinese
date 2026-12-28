@@ -28,7 +28,7 @@
 //    question that cannot be answered right.
 import fs from 'fs';
 
-const GAME = new URL('../journey/index.html', import.meta.url).pathname;
+const GAME = new URL('../journey/index.html', import.meta.url);
 const src = fs.readFileSync(GAME, 'utf8');
 
 const cut = (from, to, what) => {
@@ -243,6 +243,15 @@ test('a question with ONE picture keeps it, so the figure reaches the card', () 
   }));
   ok(pasted, 'a picture pasted into the wording must not disqualify it either');
   eq(pasted.picture, 'https://example.test/in.png');
+});
+
+test('diagram descriptions survive block and pasted markup without exposing answers', () => {
+  const image = data => F.usable(shortQ({blocks:[data,mcq()]})).pictureAlt;
+  eq(image({type:'image',url:'a.png',alt:'树上有三只鸟，地上有一只猫。'}),'树上有三只鸟，地上有一只猫。');
+  eq(image({type:'image',url:'a.png',caption:'<b>左</b>边是学校。'}),'左边是学校。');
+  eq(image({type:'text',content:'<p><img alt="A &amp; B" src="a.png"></p>'}),'A & B');
+  eq(image({type:'text',content:'<img src="a.png" alt="两条相交的线">'}),'两条相交的线');
+  eq(image({type:'image',url:'a.png',answer:'secret'}),'');
 });
 
 test('a question with SEVERAL pictures is refused — that is a figure study', () => {

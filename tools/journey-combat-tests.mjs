@@ -49,8 +49,37 @@ test('every main production script still parses with the original game assets',(
  assert.ok(main.includes('journeyCombat.melee(this, enemy, finalDmg, pending)'));
  assert.ok(main.includes('combatArts: combatArtsState'));
  const sound=main.slice(main.indexOf('class SoundEngine'),main.indexOf('const sound = new SoundEngine'));
- assert.equal((sound.match(/if \(!this.ctx \|\| this.muted \|\| this.paused \|\| this.volume === 0\) return;/g)||[]).length,13);
- assert.equal((sound.match(/connect\(this.output \|\| this.ctx.destination\)/g)||[]).length,12);
+ assert.doesNotMatch(sound,/\.destination/);
+ const mixer=fs.readFileSync(new URL('../journey/impact-audio.js',import.meta.url),'utf8');
+ new vm.Script(mixer);
+ assert.doesNotMatch(mixer,/\.destination|Math\.random/);
+ assert.match(mixer,/shaper\.connect\(sound\.output\)/);
+});
+test('staff instruments render independently with bounded and distinct stereo variants',()=>{
+ const synth=fs.readFileSync(new URL('../journey/staff-foley.js',import.meta.url),'utf8');
+ const mix=fs.readFileSync(new URL('../journey/impact-audio.js',import.meta.url),'utf8');
+ assert.doesNotMatch(synth+mix,/fetch\s*\(|decodeAudioData|Math\.random|data:audio|\.wav/i);
+ const scope=vm.createContext({});
+ vm.runInContext(synth,scope);
+ const ctx={createBuffer(count,size,rate){
+   assert.equal(count,2);assert.equal(rate,24000);
+   const channels=Array.from({length:count},()=>new Float32Array(size));
+   return {getChannelData:i=>channels[i],channels};
+ }};
+ const render=(id,n)=>{
+   const {channels}=scope.JourneyStaffFoley(ctx,id,n);
+   for(const samples of channels){
+     assert(samples.every(x=>Number.isFinite(x)&&Math.abs(x)<=1));
+     assert(samples.some(x=>Math.abs(x)>.2));
+     assert(Math.abs(samples[0])+Math.abs(samples.at(-1))<.001);
+   }
+   return createHash('sha256').update(channels[0]).digest('hex');
+ };
+ for(const kind of ['swing','charge','hit','slam']){
+   const clips=[0,1,2].map(n=>render(kind,n));
+   assert.equal(new Set(clips).size,3);
+   assert.equal(render(kind,0),clips[0]);
+ }
 });
 
 for (const file of ['combat-beasts', 'combat-guardians']) {

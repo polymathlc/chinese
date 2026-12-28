@@ -101,6 +101,27 @@
       background: radial-gradient(circle at center, #1c1228 0%, #050308 100%);
     }
 
+    #sage-stage:not([hidden]) ~ #ui-layer #boss-hud {
+      top:clamp(62px,9vh,86px); width:min(42vw,560px);
+    }
+    #sage-stage:not([hidden]) ~ #ui-layer .boss-name {
+      font-size:clamp(11px,1.15vw,17px); text-align:center; letter-spacing:1px;
+    }
+    #sage-stage:not([hidden]) ~ #ui-layer .boss-bar-wrapper {height:12px;}
+    @media(max-width:600px) {
+      #sage-stage:not([hidden]) ~ #ui-layer #boss-hud { top:148px; width:78vw; }
+    }
+    #sage-stage { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+    #sage-stage:not([hidden]) ~ #gameCanvas { background:radial-gradient(ellipse at center, transparent 35%, rgba(4,9,19,.65) 104%); }
+    #extend-staff { color:#ffe4a1; background:linear-gradient(#351e11ed,#160f0fea); border:1px solid #bd904e; font:700 13px var(--font-body); border-radius:5px; padding:7px 12px; cursor:pointer; pointer-events:auto; }
+    @media (pointer:fine) and (min-width:901px) {
+      #extend-staff { position:absolute; right:22px; top:275px; }
+    }
+    #extend-staff[hidden] { display:none; }
+    #extend-staff:disabled { opacity:.74; }
+    @media (pointer:coarse),(max-width:900px) {
+      #extend-staff { position:fixed; bottom:158px;right:20px;z-index:31;min-height:40px;touch-action:none; }
+    }
     canvas#gameCanvas {
       position: absolute;
       top: 0;
@@ -1380,6 +1401,8 @@
           <div><kbd>左键 + 右键</kbd>混合棍法连招</div>
           <div><kbd>Q / 单独右键</kbd>飞棒去回</div>
           <div><kbd>E</kbd>吹毛成兵</div>
+          <div><kbd>X</kbd>伸棍突刺 · Staff thrust</div>
+          <div><kbd>滚轮</kbd>缩放 · Zoom</div>
           <div><kbd>空格</kbd>闪避</div>
           <div><kbd>R/F · G</kbd>变身 · 觉醒</div>
           <div><kbd>Esc</kbd>菜单 / 保存退出</div>
@@ -1459,8 +1482,17 @@
 
       <div id="guardian-tracker">
         <div id="guardian-meter"></div>
+        <div id="elite-label" hidden></div>
         <canvas id="journey-radar" width="144" height="108" aria-label="战场小地图"></canvas>
       </div>
+      <div id="staff-arts" role="group" aria-label="齐天棍法 · Staff arts" hidden>
+        <button type="button" data-art="spin"><kbd>1</kbd><svg viewBox="0 0 32 32"><path d="M23 4C10 1 2 10 3 16s16 8 21-1S10 9 11 14s9 0 6-1M29 10c5 15-19 21-22 12m3 6 6-3 5 1-5 4"/></svg><b></b><small></small></button>
+        <button type="button" data-art="pull"><kbd>2</kbd><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="4"/><path d="M3 3l7 7H4m6 0V4M29 3l-7 7h6m-6 0V4M3 29l7-7H4m6 0v6m19 1-7-7h6m-6 0v6"/></svg><b></b><small></small></button>
+        <button type="button" data-art="stun"><kbd>3</kbd><svg viewBox="0 0 32 32"><path d="M17 3h6l-6 17h-4zM4 8l5 8M28 9l-6 8M2 24l8-3-2 6 7-4 3 7 2-8 9 3-5-6"/></svg><b></b><small></small></button>
+        <button type="button" data-heal><kbd>4</kbd><svg viewBox="0 0 32 32"><path d="M13 3h6l-1 4c5 1 6 6 3 9 10 6 2 14-5 14S1 22 11 16c-3-3-2-8 3-9zM16 19v8m-4-4h8"/></svg><b></b><small></small></button>
+        <button type="button" data-book><kbd>V</kbd><svg viewBox="0 0 32 32"><path d="M7 4h18v24H7zM4 4h24M4 28h24M12 10h8m-8 5h8m-8 5h5"/></svg><b></b><small></small></button>
+      </div>
+      <button id="extend-staff" hidden type="button">X · 伸棍突刺</button>
       <div id="boss-hud" class="boss-bar-container">
         <div id="boss-name-text" class="boss-name">大日雷音寺·大日如来佛祖 (如来神掌)</div>
         <div class="boss-bar-wrapper">
@@ -1524,6 +1556,9 @@
     </div>
 
     <!-- Modals -->
+    <div id="staff-guide" class="modal-overlay" role="dialog" aria-modal="true" aria-label="齐天棍法 · Staff arts">
+      <article tabindex="0"><button type="button"></button><section></section></article>
+    </div>
     <div id="boon-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-label="仙圣赐福">
       <div class="modal-box">
         <div class="modal-header">
@@ -1864,11 +1899,493 @@
   <script src="nano-biomes-b.js?v=2.0.0"></script>
   <script src="nano-world-fx.js?v=2.0.0"></script>
   <script src="nano-gameplay.js?v=2.0.0"></script>
-  <script src="nano-audio.js?v=2.0.0"></script>
+  <script src="staff-foley.js?v=1"></script>
+  <script src="impact-audio.js?v=3"></script>
+  <script src="nano-audio.js?v=4"></script>
   <script src="nano-ui.js?v=2.0.0"></script>
   <script src="combat-beasts.js?v=2.0.0"></script>
-  <script src="combat-guardians.js?v=2.0.0"></script>
-  <script src="combat-arts.js?v=2.0.0"></script>
+  <script src="combat-guardians.js?v=2.1.0"></script>
+  <link rel="stylesheet" href="staff-arts.css">
+  <!-- Combat and checkpoint serialization must be available on the first frame,
+       including classic mode and offline startup. Keep a single inline source. -->
+  <script id="staff-arts-runtime">
+// Wukong's staff arts use the same simulation clock, enemies and gate session
+// as the campaign. Only the seed and learned scrolls survive a chapter save.
+function createStaffArts() {
+  'use strict';
+  const {min,max,PI,hypot,cos,sin}=Math;
+  const definitions=[
+    {id:'spin',name:['旋风棍','Whirlwind'],color:'#ffbc56',cost:30,cd:4.5,wind:.17,duration:1.52,
+      detail:['移动中旋转三圈，连续打击六次。闪避可中断。','Three moving revolutions, six hits. Dodge to cancel.']},
+    {id:'pull',name:['摄妖诀','Vortex'],color:'#55e3e3',cost:15,cd:7,wind:.22,duration:.69,
+      detail:['聚拢周围最多十二个敌人，打断蓄力。','Drag up to twelve nearby enemies into staff range and interrupt windups.']},
+    {id:'stun',name:['震山击','Quake'],color:'#d398ff',cost:20,cd:8,wind:.38,duration:.68,
+      detail:['砸地震晕周围敌人两秒。精英眩晕时间减半。','Slam the ground to stun nearby enemies for 2s. Half duration on elites.']}
+  ];
+  const scrolls={
+    gale:['风火轮','Wildfire','旋风棍伤害 +20%','Whirlwind damage +20%'],
+    reach:['如意随心','Boundless','旋风棍及震山击范围 +12%','Whirlwind and Quake radius +12%'],
+    tide:['四海归一','Undertow','摄妖范围 +12%，冷却 −0.7 秒','Pull radius +12%, cooldown −0.7s'],
+    echo:['碎石','Aftershock','震山击眩晕 +0.3 秒，冷却 −0.6 秒','Stun +0.3s, cooldown −0.6s'],
+    break:['破甲','Shatter','对眩晕或破防目标伤害 +15%','Damage to stunned or exposed enemies +15%'],
+    breath:['吐纳','Deep breath','每招命中额外回复 3 真气','First melee hit per swing restores 3 extra Qi'],
+    iron:['金刚身','Iron body','施展棍技时减伤 15%','Take 15% less damage during staff arts'],
+    cloud:['踏云','Cloudstep','完美闪避使三项棍技冷却减少 1 秒','Perfect dodges shorten all three cooldowns by 1s'],
+    peach:['仙桃','Peach balm','精英掉落的灵桃额外恢复 5% 气血，葫芦 +3%','Elite peaches heal +5%, gourd +3%'],
+    fury:['战意','Fervor','近战命中延长首领破防 0.15 秒，最多延长 1 秒','Melee extends boss exposure by 0.15s per swing, up to 1s'],
+    thunder:['雷公','Thunderclap','震山击伤害 +25%','Quake damage +25%'],
+    harvest:['聚气','Gathering winds','摄妖命中三个目标时回复 4 真气','Vortex on 3+ enemies refunds 4 Qi'],
+    ember:['余烬','Last ember','对气血低于四分之一的敌人伤害 +10%','Deal +10% to enemies below 25% health'],
+    mist:['仙露','Morning dew','葫芦冷却 −0.5 秒','Gourd cooldown −0.5s'],
+    shift:['通灵','Wild heart','真身近战伤害 +12%','Beast-form melee damage +12%']
+  };
+  const elites=[
+    {id:'fire',color:'#ff623a',name:['焚地','Scorcher']},
+    {id:'storm',color:'#bc86ff',name:['雷阵','Stormcaller']},
+    {id:'armor',color:'#6deec3',name:['铁壁','Bulwark']}
+  ];
+  const ui=document.getElementById('staff-arts'),guide=document.getElementById('staff-guide');
+  const buttons=[...ui.querySelectorAll('[data-art]')];
+  let seed,ranks,queued,loot=[],cooldowns=[0,0,0];
+  const eliteSchedule=[];
+  const gourd={};
+  const rank=id=>ranks[id]||0;
+  const wukong=()=>gameState.playableHero==='wukong';
+  const available=()=>wukong()&&gameState.hasStarted&&!gameState.chamberCleared&&!gameState.isStoryChamber;
+  const target=e=>e.alive&&!e.isDying&&!e.isAlly&&!e.isSubdued;
+  function chamber(){
+    window.sageStage?.clearFracture?.();
+    queued=null;
+    player.staffArt=null;player.order=null;
+    Object.assign(gourd,{charges:1,cd:0,kills:0,glow:0,bossRefill:false});
+    cooldowns.fill(0);
+    loot.length=0;
+  }
+  function reset(saved){
+    chamber();
+    ranks={};
+    seed=Number.isInteger(saved?.seed)?saved.seed>>>0:Math.floor(Math.random()*4294967296);
+    // Draw without replacement in groups of three actual encounters.
+    // Chapter numbers include long stretches of bosses and story scenes.
+    const roll=randomStream(-1);
+    let bag=[],last;
+    for(let ch=2;ch<100;ch++){
+      if(CAMPAIGN_BOSSES[ch]||STORY_ONLY_CHAPTERS.has(ch))continue;
+      if(!bag.length)bag=elites.slice();
+      const pool=bag.filter(e=>e!==last);
+      last=pool[Math.floor(roll()*pool.length)];
+      bag.splice(bag.indexOf(last),1);
+      eliteSchedule[ch]={variant:last,slot:Math.floor(roll()*10)};
+    }
+    for(const id of Object.keys(scrolls)){
+      const value=saved?.ranks?.[id];
+      if(Number.isInteger(value)&&value>0)ranks[id]=min(3,value);
+    }
+  }
+  // Deterministic on reload. No consumption of the question bank's shuffle.
+  function randomStream(index){
+    let x=(seed+Math.imul(index,2654435761))>>>0;
+    // Diffuse nearby indices before the first draw.
+    x=Math.imul(x^(x>>>16),0x7feb352d);
+    x=Math.imul(x^(x>>>15),0x846ca68b);
+    x^=x>>>16;
+    return ()=>{x=(Math.imul(1664525,x)+1013904223)>>>0;return x/4294967296};
+  }
+  function offer(root,score){
+    const ch=gameState.chamberIndex;
+    if(!wukong()||ch>=gameState.totalChambers||(ch-1)%3!==0)return;
+    const choices=Object.keys(scrolls).filter(id=>rank(id)<3&&(id!=='shift'||ch>=13)&&(id!=='fury'||ch>=4));
+    if(!choices.length)return;
+    const roll=randomStream(ch);
+    const cards=jqEl('div','scroll-choices');
+    cards.setAttribute('role','group');
+    cards.setAttribute('aria-label',uiText('选择一卷，再领取赏赐','Select one scroll, then claim the reward'));
+    let picked,claimed=false;
+    root.appendChild(jqEl('div','qz-eyebrow',uiText('本局秘卷 · 选一卷随赏赐领取','Run scroll · choose one with your reward')));
+    for(let i=0;i<(score===3?4:3)&&choices.length;i++){
+      // A focused upgrade and a fresh discovery when both remain.
+      // Extra credit draws last so a perfect score never removes a pick.
+      const pool=i===0 ? choices.filter(id=>ch===1 ? ['gale','thunder','reach','break'].includes(id) : rank(id)>0)
+        : i===1 ? choices.filter(id=>!rank(id)&& (ch!==1||['iron','peach','breath'].includes(id)))
+        : choices;
+      const draw=pool.length?pool:choices;
+      const id=draw[Math.floor(roll()*draw.length)];
+      choices.splice(choices.indexOf(id),1);
+      const [zh,en,z,e]=scrolls[id];
+      const card=jqEl('button','scroll-choice');
+      card.type='button';card.dataset.scroll=id;
+      card.append(jqEl('strong','',uiText(zh,en)+'  '+(rank(id)+1)+'/3'),jqEl('span','',uiText(z,e)));
+      card.onclick=()=>{
+        picked=id;
+        for(const item of cards.children)item.setAttribute('aria-pressed',String(card===item));
+      };
+      cards.appendChild(card);
+      if(i===0)card.onclick();
+    }
+    root.appendChild(cards);
+    return ()=>{
+      if(!picked||claimed)return;
+      claimed=true;
+      ranks[picked]=min(3,rank(picked)+1);
+      picked=null;
+    };
+  }
+  // A point order lives in world space. A moving enemy remains the target
+  // until the next manual movement, attack, dodge, pause or chamber change.
+  function order(event){
+    if(!wukong()||event.button!==0||!event.altKey)return false;
+    const stage=window.sageStage?.active?window.sageStage:null;
+    const zoom=arenaZoom(),depth=stage?.depth||1;
+    const x=player.x+(event.clientX-viewWidth/2)/zoom;
+    const y=player.y+((event.clientY-viewHeight/2)/zoom-(stage?.focus||0))/depth;
+    let foe=null,near=Infinity;
+    for(const e of enemies){
+      if(!target(e))continue;
+      const h=(e.isBoss?1.1:.9)*e.radius/depth;
+      const d=hypot(e.x-x,(e.y-y)*depth*.8-h*.34);
+      if(d<near&&d<e.radius+20){foe=e;near=d}
+    }
+    player.order={foe,x:min(1160,max(-1160,x)),y:min(860,max(-860,y))};
+    gameState.mouse.isDown=false;
+    return true;
+  }
+  function navigate(){
+    const o=player.order;
+    if(!o)return;
+    if(o.foe){
+      if(!target(o.foe)){player.order=null;return}
+      o.x=o.foe.x;o.y=o.foe.y;
+    }
+    const dx=o.x-player.x,dy=o.y-player.y,d=hypot(dx,dy);
+    gameState.mouse.x=viewWidth/2+dx;gameState.mouse.y=viewHeight/2+dy;
+    if(o.foe&&d<o.foe.radius+77){
+      if(!player.isAttacking&&!player.staffArt&&!player.isDashing&&!player.isCastingSpell&&!player.isSpecialActive&&player.attackCooldown<=0&&!queued)player.handleCombatInput('L');
+      return;
+    }
+    if(d<10){player.order=null;return}
+    return {x:dx/d,y:dy/d,d};
+  }
+  function config(i){
+    const d=definitions[i],full=player.hasRuyiStaff;
+    const radius=[full?188:154,365,full?207:174][i]*(1+.12*rank(i===1?'tide':'reach'));
+    return {...d,radius,cd:d.cd-[0,.7*rank('tide'),.6*rank('echo')][i]};
+  }
+  function restoreQi(amount){player.qi=min(player.maxQi,player.qi+amount)}
+  function melee(e,pending,damage){
+    if(!wukong())return damage;
+    if(!pending.qiRestored){
+      pending.qiRestored=true;
+      restoreQi(8+3*rank('breath'));
+    }
+    if(e.exposed>0&&rank('fury')){
+      const add=min(e.exposureBudget,.15*rank('fury'));
+      e.exposed+=add;e.exposureBudget-=add;
+    }
+    return player.isTransformed?damage*(1+.12*rank('shift')):damage;
+  }
+  function perfect(){
+    if(!wukong())return;
+    restoreQi(12);
+    for(let i=0;i<3;i++)cooldowns[i]=max(0,cooldowns[i]-rank('cloud'));
+  }
+  function modifyDamage(e,damage){
+    if(e.elite?.id==='armor'&&!e.stunTime&&!e.pullTime&&!e.isKnockedDown)damage*=.5;
+    if(e.hp<e.maxHp*.25)damage*=1+.10*rank('ember');
+    if(e.exposed>0||e.stunTime>0)damage*=1.30+.15*rank('break');
+    return damage;
+  }
+  function request(i){
+    if(!available()||isGameplayPaused()||player.isTransformed||cooldowns[i]>0)return;
+    if(player.qi<definitions[i].cost){
+      floatingTexts.push(new FloatingText(player.x,player.y-65,uiText('真气不足 · 攻击回气','Low Qi · strike to refill'),'#7ee8ff'));
+      return;
+    }
+    if(player.isAttacking||player.isDashing||player.isCastingSpell||player.isSpecialActive||player.staffArt){
+      queued={i,time:.55};
+      return;
+    }
+    const d=config(i);
+    player.qi-=d.cost;
+    player.combatInputQueue.length=0;
+    player.bufferedThrust=0;
+    player.clearCombatComboSequence();
+    player.staffArt={...d,time:0,hits:0,angle:Math.atan2(gameState.mouse.y-viewHeight/2,gameState.mouse.x-viewWidth/2)};
+    cooldowns[i]=d.cd;queued=null;
+    if(d.id==='spin')sound.cue('spin',{group:'spin',pitch:.91,pan:-.3});
+    else sound.cue(d.id==='pull'?'inhale':'charge',{duration:d.wind,group:'windup'});
+    hud();
+  }
+  function disrupt(e,a){
+    if(e.isBoss){
+      // Control skills create a punish window without cancelling
+      // movement, boss dialogue, telegraphed hits or surrender thresholds.
+      const combo=e.exposed>0&&e.exposedBy!==a.id;
+      e.exposed=e.exposureDuration=combo?4:3;
+      e.exposedBy=a.id;e.exposureBudget=rank('fury');
+      if(combo)floatingTexts.push(new FloatingText(e.x,e.y-e.radius,uiText('连击 · 破防 4秒','Combo · Exposed 4s'),'#ffdb72',17));
+      return;
+    }
+    if(e.intent)JourneyBeasts.reset(e);
+    if(e.elite){e.elite.warning=null;e.elite.timer=3}
+    e.isAttacking=false;e.pendingBossAttack=null;e.attackCooldown=max(e.attackCooldown,.55);
+    e.knockbackX=e.knockbackY=e.vx=e.vy=0;
+    e.isKnockedDown=false;e.knockdownTimer=0;
+    if(a.id==='pull'){
+      e.pullTime=.41;
+      const angle=Math.atan2(e.y-player.y,e.x-player.x);
+      const r=min(hypot(e.y-player.y,e.x-player.x),player.radius+e.radius+32);
+      e.pullX=player.x+cos(angle)*r;e.pullY=player.y+sin(angle)*r;
+    }else e.stunTime=(2+.3*rank('echo'))*(e.elite?.5:1);
+  }
+  function impact(a){
+    const spin=a.id==='spin',pull=a.id==='pull';
+    const power=(player.metaDamageMultiplier||1)*(player.hasRuyiStaff?1:.68)*(player.isAwakened?2.2:1)*
+      staffPower(player.boons.attack?.level)*(1+.015*(player.absorbedBossQi||0));
+    const amount=(spin?40*(1+.20*rank('gale')):pull?18:88*(1+.25*rank('thunder')))*power;
+    const victims=enemies.filter(e=>target(e)&&hypot(e.x-player.x,e.y-player.y)<=a.radius+e.radius);
+    if(pull&&victims.length>=3)restoreQi(4*rank('harvest'));
+    if(pull)victims.sort((a,b)=>hypot(a.x-player.x,a.y-player.y)-hypot(b.x-player.x,b.y-player.y));
+    for(const e of pull?victims.slice(0,12):victims){
+      if(isGameplayPaused())break;
+      if(!target(e))continue;
+      e.takeDamage(amount,false,false,true);
+      if(!spin&&target(e))disrupt(e,a);
+    }
+    a.hits++;
+    if(spin){
+      // One accent per damage pulse regardless of the number of targets.
+      const pan=a.hits%2?.31:-.31;
+      if(victims.length)sound.cue('spinHit',{group:'spin',pan,pitch:a.hits===6?.8:1.12,level:a.hits===6?1.18:a.hits%2?.74:.91});
+      if(a.hits<6)sound.cue('spin',{group:'spin',pan:-pan,pitch:a.hits%2?1.28:1.07});
+    }else{
+      sound.mix?.stop('windup');
+      sound.cue(pull?'vortex':'quake');
+      if(!pull)createScreenShake(7);
+    }
+  }
+  function spawn(e){
+    if(!wukong()||gameState.chamberType!=='normal'||gameState.chamberIndex<2)return;
+    const ch=gameState.chamberIndex,entry=eliteSchedule[ch];
+    if(!entry||gameState.chamberSpawned!==entry.slot)return;
+    e.elite={...entry.variant,timer:3.5};
+    // Frail archers and spiders still need time to telegraph their affix.
+    e.hp=e.maxHp=Math.round(max(e.maxHp*1.65,200+18*ch+.42*ch*ch));
+  }
+  function bossHit(e){
+    if(!wukong()||gourd.bossRefill||e.hp<=0)return;
+    // One refill for the entire group, even when three kings are hit together.
+    let life=0,total=0;
+    for(const boss of enemies){
+      if(!boss.isBoss||boss.isAlly)continue;
+      total+=boss.maxHp;
+      if(!boss.isSubdued)life+=boss.hp;
+    }
+    if(!total||life>total*(e.isBuddhaBoss ? .75 : .5))return;
+    gourd.bossRefill=true;
+    if(gourd.charges>=2)return;
+    gourd.charges++;
+    floatingTexts.push(new FloatingText(player.x,player.y-90,uiText('葫芦 +1','Gourd +1'),'#83ffc8',19));
+  }
+  function defeated(e){
+    if(wukong()&&!e.isBoss&&++gourd.kills%6===0)gourd.charges=min(2,gourd.charges+1);
+    if(e.elite)loot.push({x:e.x,y:e.y});
+  }
+  function drink(){
+    if(!wukong()||!gameState.hasStarted||gameState.isStoryChamber||isGameplayPaused()||!gourd.charges||gourd.cd>0||player.hp>=player.maxHp||player.hp<=0)return;
+    const amount=min(player.maxHp-player.hp,Math.ceil(player.maxHp*(.25+.03*rank('peach'))));
+    player.hp+=amount;
+    gourd.charges--;gourd.cd=5-.5*rank('mist');gourd.glow=.7;
+    sound.cue('heal');
+    floatingTexts.push(new FloatingText(player.x,player.y-76,'+'+Math.ceil(amount),'#6dfbb8',22));
+    hud();
+  }
+  function eliteTick(e,dt){
+    const k=e.elite;
+    if(k.id==='armor'||e.isKnockedDown||e.freezeTimer>0||e.stunTime>0||e.pullTime>0){
+      k.warning=null;k.timer=max(k.timer,1.8);return;
+    }
+    if(k.warning){
+      const w=k.warning;
+      if((w.left-=dt)>0)return;
+      k.warning=null;k.timer=5;
+      sound.cue(k.id==='fire'?'fire':'bolt',{pan:(w.x-player.x)/600});
+      if(k.id==='fire'){
+        if(hypot(player.x-w.x,player.y-w.y)<=w.r)player.takeDamage(16+gameState.chamberIndex*.32);
+        fxList.push(new AnimatedFireExplosion(w.x,w.y,w.r));
+      }else{
+        for(let j=0;j<8;j++){
+          const a=j*PI/4;
+          projectiles.push(new Projectile(w.x,w.y,cos(a)*225,sin(a)*225,10+gameState.chamberIndex*.19,k.color));
+        }
+      }
+    }else if((k.timer-=dt)<=0&&hypot(e.x-player.x,e.y-player.y)<510){
+      const origin=k.id==='fire'?player:e;
+      sound.cue('warning',{pitch:1.4,level:.7,pan:(origin.x-player.x)/600});
+      k.warning={x:origin.x,y:origin.y,r:k.id==='fire'?98:64,left:1.25};
+    }
+  }
+  function tick(dt){
+    if(!wukong())return;
+    for(let i=0;i<3;i++)cooldowns[i]=max(0,cooldowns[i]-dt);
+    gourd.cd=max(0,gourd.cd-dt);gourd.glow=max(0,gourd.glow-dt);
+    for(let i=loot.length-1;i>=0;i--){
+      const q=loot[i];
+      if(hypot(q.x-player.x,q.y-player.y)>64)continue;
+      loot.splice(i,1);
+      player.hp=min(player.maxHp,player.hp+player.maxHp*(.08+.05*rank('peach')));
+      restoreQi(20);sound.cue('heal');
+      floatingTexts.push(new FloatingText(player.x,player.y-55,uiText('灵桃 · 气血回复，真气 +20','Peach · Heal and +20 Qi'),'#92ffc5'));
+    }
+    if(!available()){player.staffArt=null;queued=null;return}
+    if(queued){
+      if((queued.time-=dt)<=0||player.isTransformed)queued=null;
+      else if(!player.isAttacking&&!player.isDashing&&!player.isCastingSpell&&!player.isSpecialActive&&!player.staffArt){
+        const i=queued.i;queued=null;request(i);
+      }
+    }
+    const a=player.staffArt;
+    if(a){
+      a.time+=dt;
+      const spin=a.id==='spin';
+      if(a.hits<(spin?6:1)&&a.time>=a.wind+a.hits*.20)impact(a);
+      if(a.time>=a.duration)player.staffArt=null;
+    }
+    for(const e of enemies){
+      if(!target(e))continue;
+      if(e.exposed>0)e.exposed=max(0,e.exposed-dt);
+      if(e.elite)eliteTick(e,dt);
+    }
+  }
+  function controlled(e,dt){
+    if(!e.stunTime&&!e.pullTime)return false;
+    e.vx=e.vy=e.knockbackX=e.knockbackY=0;
+    if(e.pullTime>0){
+      const t=min(1,dt/e.pullTime);
+      const k=1-(1-t)**2;
+      e.x+=(e.pullX-e.x)*k;e.y+=(e.pullY-e.y)*k;
+      e.pullTime=max(0,e.pullTime-dt);
+      e.clampBoundary();
+    }
+    if(e.stunTime>0)e.stunTime=max(0,e.stunTime-dt);
+    return true;
+  }
+  const label=pair=>uiText(...pair);
+  const book=ui.querySelector('[data-book]');
+  function setText(el,value){if(el.textContent!==value)el.textContent=value}
+  function hud(){
+    const hide=!gameState.hasStarted||!wukong();
+    if(ui.hidden!==hide)ui.hidden=hide;
+    if(ui.hidden)document.getElementById('elite-label').hidden=true;
+    if(ui.hidden)return;
+    const elite=enemies.find(e=>e.elite&&target(e));
+    const mark=document.getElementById('elite-label');
+    if(mark.hidden===!!elite)mark.hidden=!elite;
+    if(elite){
+      setText(mark,'♛ '+label(elite.elite.name)+' · '+Math.ceil(100*elite.hp/elite.maxHp)+'%');
+      mark.style.color=elite.elite.color;
+    }
+    for(const [i,b] of buttons.entries()){
+      const d=definitions[i],cd=cooldowns[i];
+      const info=player.isTransformed?uiText('化身','Form'):cd>0?(Math.ceil(cd*10)/10)+'s':d.cost+uiText(' 气',' Qi');
+      const name=label(d.name);
+      if(b.querySelector('b').textContent!==name){
+        setText(b.querySelector('b'),name);
+        b.title=name+' · '+label(d.detail);
+      }
+      setText(b.querySelector('small'),info);
+      b.classList.toggle('lit',player.staffArt?.id===d.id||queued?.i===i);
+      const low=player.qi<d.cost||cd>0||player.isTransformed||!available();
+      b.classList.toggle('low',low);
+      if(b.getAttribute('aria-disabled')!==String(low))b.setAttribute('aria-disabled',String(low));
+      b.style.setProperty('--cd',Math.ceil(cd/config(i).cd*100)+'%');
+    }
+    const heal=ui.querySelector('[data-heal]');
+    setText(heal.querySelector('b'),uiText('葫芦','Gourd'));
+    setText(heal.querySelector('small'),gourd.cd>0?Math.ceil(gourd.cd)+'s':'× '+gourd.charges);
+    const blocked=!gourd.charges||gourd.cd>0||player.hp>=player.maxHp||gameState.isStoryChamber;
+    heal.classList.toggle('low',blocked);
+    if(heal.getAttribute('aria-disabled')!==String(blocked))heal.setAttribute('aria-disabled',String(blocked));
+    heal.classList.toggle('lit',!blocked&&player.hp<=player.maxHp*.5);
+    setText(book.querySelector('b'),uiText('秘卷','Scrolls'));
+    setText(book.querySelector('small'),'× '+Object.values(ranks).reduce((s,n)=>s+n,0));
+  }
+  function toggleGuide(){
+    if(guide.style.display==='flex'){
+      guide.style.display='none';
+      gameState.isPaused=false;
+      clearHeldCombatInputs();canvas.focus();return;
+    }
+    if(!wukong()||!gameState.hasStarted||isGameplayPaused())return;
+    clearHeldCombatInputs();gameState.isPaused=true;
+    const body=guide.querySelector('section');
+    body.replaceChildren();
+    const line=(tag,text)=>body.appendChild(jqEl(tag,'',text));
+    line('h2',uiText('齐天棍法 · 本局秘卷','Staff arts · Run scrolls'));
+    line('p',uiText('每招近战首次命中回复 '+(8+3*rank('breath'))+' 真气，完美闪避回复 12。真身期间改用神兽法术。',
+      'Gain '+(8+3*rank('breath'))+' Qi on the first hit of a melee swing and 12 on a perfect dodge. Transforming swaps staff arts for beast abilities.'));
+    for(let i=0;i<3;i++){
+      const d=config(i);
+      line('h3',(i+1)+'  '+label(d.name)+'   ·   '+d.cost+uiText(' 真气',' Qi')+'   ·   '+d.cd.toFixed(1)+'s').style.color=d.color;
+      line('p',label(d.detail)+(i===2&&rank('echo')?uiText(' 每重碎石额外眩晕 0.3 秒。',' Add 0.3s per Aftershock rank.'):''));
+    }
+    line('p',uiText('首领免疫摄妖与眩晕，但会破防 3 秒。对眩晕或破防目标伤害 +','Bosses resist pull and stun. Either exposes them for 3s. Damage against stunned or exposed targets +')+(30+15*rank('break'))+'%.');
+    if(standardJourney()){
+      const power=Math.round(100*staffPower(player.boons.attack?.level));
+      line('p',uiText('棍法威力 '+power+'%。第十三章起修行可弥补部分普攻重数差距。攻击类赐福十六重后增幅递减，保留全部重数。','Staff power '+power+'%. From chapter 13, practice helps when attack ranks lag behind. Offensive gains taper above rank 16. You keep every rank.'));
+      line('p',uiText('首领能抵御单次重击，交替施展棍技可持续输出。','Bosses soften oversized hits. Chain your arts to keep pressure on them.'));
+    }
+    line('p',uiText('在破防期间交替施展摄妖与震山击，可重置破防至四秒。','Alternate Vortex and Quake during exposure to refresh it to 4s.'));
+    line('p',uiText('4 · 葫芦恢复 '+(25+rank('peach')*3)+'% 气血。每章初始一口，每击败六个小妖或首领战过半补一口，上限两口。冷却 '+(5-.5*rank('mist'))+' 秒。','4 · Heal '+(25+rank('peach')*3)+'% of max health. Start with one drink. Earn one per six kills and one halfway through a boss fight. Hold two. Cooldown '+(5-.5*rank('mist'))+'s.'));
+    line('p',uiText('按住 Alt 点击地面可移动，点击敌人可追击。用方向键、普通攻击或闪避取消。','Alt-click the ground to move or an enemy to pursue and attack. Move manually, attack or dodge to cancel.'));
+    line('p',uiText('第二章起，普通战斗中击败精英可拾取灵桃，回复 '+(8+5*rank('peach'))+'% 气血和 20 真气。躲避焚地、雷阵。用摄妖或眩晕打破铁壁的半伤护甲。',
+      'From chapter 2, hunt the crowned elite in normal fights. Collect its peach for '+(8+5*rank('peach'))+'% health and 20 Qi. Dodge Scorcher circles and Stormcaller bolts. Pull or stun a Bulwark to bypass its half-damage armor.'));
+    line('h3',uiText('本局有效 · 重新启程时清空','Active this run · Resets on a new journey'));
+    line('p',uiText('从第 1 章起每隔三章，在问答结果中三选一。全对可四选一。','Choose a scroll on the quiz result every third chapter starting at 1. A perfect score offers four choices instead of three.'));
+    for(const [id,r] of Object.entries(ranks)){
+      const [zh,en,z,e]=scrolls[id];
+      line('div',uiText(zh,en)+' × '+r+'  ·  '+uiText(z,e));
+    }
+    const close=guide.querySelector('button');
+    close.textContent=uiText('返回战斗','Back to battle');
+    guide.style.display='flex';close.focus({preventScroll:true});
+    guide.querySelector('article').scrollTop=0;
+  }
+  buttons.forEach((b,i)=>b.addEventListener('click',()=>request(i)));
+  ui.querySelector('[data-heal]').onclick=drink;
+  book.onclick=guide.querySelector('button').onclick=toggleGuide;
+  function classic(ctx){
+    ctx.save();
+    function ring(x,y,r,c){
+      ctx.strokeStyle=c;ctx.lineWidth=3;
+      ctx.beginPath();ctx.arc(x,y,r,0,2*PI);ctx.stroke();
+    }
+    if(player.order)ring(player.order.x,player.order.y,20,'#ffecaf');
+    const a=player.staffArt;
+    if(a){
+      ring(player.x,player.y,a.radius,a.color);
+      const phase=a.id==='spin'?a.time*5*PI:a.time/a.duration;
+      for(let j=0;j<5;j++){
+        const t=phase+2*PI*j/5;
+        ring(player.x+cos(t)*a.radius,player.y+sin(t)*a.radius,7,a.color);
+      }
+    }
+    for(const e of enemies){
+      if(!target(e))continue;
+      if(e.stunTime>0||e.exposed>0)ring(e.x,e.y-68,16,'#ffbc56');
+      if(e.elite){
+        ring(e.x,e.y,e.radius+8,e.elite.color);
+        const w=e.elite.warning;
+        if(w)ring(w.x,w.y,w.r,e.elite.color);
+      }
+    }
+    for(const d of loot){ring(d.x,d.y,16,'#ff7272');ctx.fillStyle='#ff9696';ctx.fill()}
+    ctx.restore();
+  }
+  return {order,navigate,drink,gourd,request,spawn,bossHit,defeated,tick,controlled,melee,perfect,modifyDamage,hud,toggleGuide,reset,chamber,
+    classic,offer,loot,rank,cancelQueue:()=>{queued=null},snapshot:()=>({seed,ranks:{...ranks}})};
+}
+  </script>
+  <script src="combat-arts.js?v=4"></script>
   <script>
     const ASSETS = {
       "hero": "assets_webp/hero.28f41614a234.webp",
@@ -2071,277 +2588,50 @@
     }
     updateAssetLoadStatus();
 
-    // Sound Synthesizer
+    // Web Audio starts on a gesture. CombatArts owns the saved controls.
     class SoundEngine {
       constructor() {
         this.ctx = null;
         this.muted = false;
+        this.mix = window.JourneyImpact?.(this);
       }
-
       init() {
-        if (!this.ctx) {
-          const AudioContext = window.AudioContext || window.webkitAudioContext;
-          if (!AudioContext) return;
-          this.ctx = new AudioContext();
-        }
-        if (!this.muted && this.ctx.state === 'suspended') {
-          this.ctx.resume().catch(() => {});
-        }
-      }
-
-      playStaffSwing(combo = 0, isHeavy = false) {
-        if (!this.ctx || this.muted || this.paused || this.volume === 0) return;
+        if (this.muted || !this.volume) return;
         try {
-          const t = this.ctx.currentTime;
-          const osc = this.ctx.createOscillator();
-          const gain = this.ctx.createGain();
-          const filter = this.ctx.createBiquadFilter();
-
-          osc.type = isHeavy ? 'sawtooth' : 'sine';
-          const startF = isHeavy ? 220 : (combo === 2 ? 450 : (combo === 1 ? 380 : 320));
-          const dur = isHeavy ? 0.32 : 0.16;
-          osc.frequency.setValueAtTime(startF, t);
-          osc.frequency.exponentialRampToValueAtTime(60, t + dur);
-
-          filter.type = 'lowpass';
-          filter.frequency.setValueAtTime(isHeavy ? 600 : 1000, t);
-
-          gain.gain.setValueAtTime(isHeavy ? 0.55 : 0.35, t);
-          gain.gain.linearRampToValueAtTime(0.01, t + dur);
-
-          osc.connect(filter);
-          filter.connect(gain);
-          gain.connect(this.output || this.ctx.destination);
-
-          osc.start(t);
-          osc.stop(t + dur);
-        } catch(e) {}
+          const Context = window.AudioContext || window.webkitAudioContext;
+          if (!Context) return;
+          if (!this.ctx) this.ctx = new Context();
+          if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
+        } catch {} // Audio can be unavailable in an embedded or locked browser.
       }
-
-      playStaffHit(isHeavy = false) {
-        if (!this.ctx || this.muted || this.paused || this.volume === 0) return;
+      cue(name, options) {
         try {
-          const t = this.ctx.currentTime;
-          const osc1 = this.ctx.createOscillator();
-          const gain1 = this.ctx.createGain();
-          osc1.type = isHeavy ? 'square' : 'triangle';
-          osc1.frequency.setValueAtTime(isHeavy ? 350 : 620, t);
-          osc1.frequency.exponentialRampToValueAtTime(110, t + 0.22);
-          gain1.gain.setValueAtTime(isHeavy ? 0.65 : 0.45, t);
-          gain1.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
-          osc1.connect(gain1);
-          gain1.connect(this.output || this.ctx.destination);
-          osc1.start(t);
-          osc1.stop(t + 0.22);
-        } catch(e) {}
+          return this.mix ? this.mix.play(name, options) : this.fallbackCue?.(name);
+        } catch { return false; }
       }
-
-      playStaffSmash(isTitanic = false) {
-        if (!this.ctx || this.muted || this.paused || this.volume === 0) return;
-        try {
-          const t = this.ctx.currentTime;
-          const osc = this.ctx.createOscillator();
-          const gain = this.ctx.createGain();
-          osc.type = 'sawtooth';
-          osc.frequency.setValueAtTime(isTitanic ? 180 : 260, t);
-          osc.frequency.exponentialRampToValueAtTime(20, t + (isTitanic ? 0.7 : 0.45));
-
-          gain.gain.setValueAtTime(isTitanic ? 0.9 : 0.65, t);
-          gain.gain.exponentialRampToValueAtTime(0.001, t + (isTitanic ? 0.7 : 0.45));
-
-          osc.connect(gain);
-          gain.connect(this.output || this.ctx.destination);
-          osc.start(t);
-          osc.stop(t + (isTitanic ? 0.7 : 0.45));
-        } catch(e) {}
-      }
-
-      playHoundBark() {
-        if (!this.ctx || this.muted || this.paused || this.volume === 0) return;
-        try {
-          const t = this.ctx.currentTime;
-          const osc = this.ctx.createOscillator();
-          const gain = this.ctx.createGain();
-          osc.type = 'sawtooth';
-          osc.frequency.setValueAtTime(420, t);
-          osc.frequency.exponentialRampToValueAtTime(180, t + 0.14);
-          gain.gain.setValueAtTime(0.5, t);
-          gain.gain.exponentialRampToValueAtTime(0.01, t + 0.14);
-          osc.connect(gain);
-          gain.connect(this.output || this.ctx.destination);
-          osc.start(t);
-          osc.stop(t + 0.14);
-        } catch(e) {}
-      }
-
-      playAnvilClang() {
-        if (!this.ctx || this.muted || this.paused || this.volume === 0) return;
-        try {
-          const t = this.ctx.currentTime;
-          const osc = this.ctx.createOscillator();
-          const gain = this.ctx.createGain();
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(987.77, t);
-          osc.frequency.exponentialRampToValueAtTime(440, t + 0.35);
-          gain.gain.setValueAtTime(0.5, t);
-          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
-          osc.connect(gain);
-          gain.connect(this.output || this.ctx.destination);
-          osc.start(t);
-          osc.stop(t + 0.35);
-        } catch(e) {}
-      }
-
-      playBowShoot() {
-        if (!this.ctx || this.muted || this.paused || this.volume === 0) return;
-        try {
-          const t = this.ctx.currentTime;
-          const osc = this.ctx.createOscillator();
-          const gain = this.ctx.createGain();
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(680, t);
-          osc.frequency.exponentialRampToValueAtTime(140, t + 0.18);
-          gain.gain.setValueAtTime(0.45, t);
-          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
-          osc.connect(gain);
-          gain.connect(this.output || this.ctx.destination);
-          osc.start(t);
-          osc.stop(t + 0.18);
-        } catch(e) {}
-      }
-
-      playGong() {
-        if (!this.ctx || this.muted || this.paused || this.volume === 0) return;
-        try {
-          const t = this.ctx.currentTime;
-          const freqs = [180, 260, 390, 520];
-          freqs.forEach((freq, idx) => {
-            const osc = this.ctx.createOscillator();
-            const gain = this.ctx.createGain();
-            osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
-            osc.frequency.setValueAtTime(freq, t);
-            osc.frequency.exponentialRampToValueAtTime(freq * 0.96, t + 2.2);
-
-            gain.gain.setValueAtTime(0.35 / (idx + 1), t);
-            gain.gain.exponentialRampToValueAtTime(0.0001, t + 2.2);
-
-            osc.connect(gain);
-            gain.connect(this.output || this.ctx.destination);
-            osc.start(t);
-            osc.stop(t + 2.2);
-          });
-        } catch(e) {}
-      }
-
-      playJadeChime() {
-        if (!this.ctx || this.muted || this.paused || this.volume === 0) return;
-        try {
-          const t = this.ctx.currentTime;
-          const freqs = [523.25, 659.25, 783.99, 1046.5];
-          freqs.forEach((f, i) => {
-            const osc = this.ctx.createOscillator();
-            const gain = this.ctx.createGain();
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(f, t + i * 0.06);
-
-            gain.gain.setValueAtTime(0.25, t + i * 0.06);
-            gain.gain.exponentialRampToValueAtTime(0.001, t + i * 0.06 + 1.2);
-
-            osc.connect(gain);
-            gain.connect(this.output || this.ctx.destination);
-            osc.start(t + i * 0.06);
-            osc.stop(t + i * 0.06 + 1.2);
-          });
-        } catch(e) {}
-      }
-
-      playPeachBite() {
-        if (!this.ctx || this.muted || this.paused || this.volume === 0) return;
-        try {
-          const t = this.ctx.currentTime;
-          const bufferSize = this.ctx.sampleRate * 0.12;
-          const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
-          const data = buffer.getChannelData(0);
-          for (let i = 0; i < bufferSize; i++) {
-            data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.3));
-          }
-          const noise = this.ctx.createBufferSource();
-          noise.buffer = buffer;
-          const gain = this.ctx.createGain();
-          gain.gain.setValueAtTime(0.45, t);
-          gain.gain.exponentialRampToValueAtTime(0.01, t + 0.12);
-          noise.connect(gain);
-          gain.connect(this.output || this.ctx.destination);
-          noise.start(t);
-
-          setTimeout(() => this.playJadeChime(), 100);
-        } catch(e) {}
-      }
-
-      playDash() {
-        if (!this.ctx || this.muted || this.paused || this.volume === 0) return;
-        try {
-          const t = this.ctx.currentTime;
-          const osc = this.ctx.createOscillator();
-          const gain = this.ctx.createGain();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(650, t);
-          osc.frequency.exponentialRampToValueAtTime(180, t + 0.2);
-          gain.gain.setValueAtTime(0.28, t);
-          gain.gain.linearRampToValueAtTime(0.001, t + 0.2);
-          osc.connect(gain);
-          gain.connect(this.output || this.ctx.destination);
-          osc.start(t);
-          osc.stop(t + 0.2);
-        } catch(e) {}
-      }
-
-      playLightning() {
-        if (!this.ctx || this.muted || this.paused || this.volume === 0) return;
-        try {
-          const t = this.ctx.currentTime;
-          const osc = this.ctx.createOscillator();
-          const gain = this.ctx.createGain();
-          osc.type = 'sawtooth';
-          osc.frequency.setValueAtTime(480, t);
-          osc.frequency.exponentialRampToValueAtTime(70, t + 0.25);
-          gain.gain.setValueAtTime(0.48, t);
-          gain.gain.exponentialRampToValueAtTime(0.01, t + 0.25);
-          osc.connect(gain);
-          gain.connect(this.output || this.ctx.destination);
-          osc.start(t);
-          osc.stop(t + 0.25);
-        } catch(e) {}
-      }
-
-      playFire() {
-        if (!this.ctx || this.muted || this.paused || this.volume === 0) return;
-        try {
-          const t = this.ctx.currentTime;
-          const osc = this.ctx.createOscillator();
-          const gain = this.ctx.createGain();
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(260, t);
-          osc.frequency.linearRampToValueAtTime(100, t + 0.3);
-          gain.gain.setValueAtTime(0.38, t);
-          gain.gain.exponentialRampToValueAtTime(0.01, t + 0.3);
-          osc.connect(gain);
-          gain.connect(this.output || this.ctx.destination);
-          osc.start(t);
-          osc.stop(t + 0.3);
-        } catch(e) {}
-      }
-
-      playAwaken() {
-        if (!this.ctx || this.muted || this.paused || this.volume === 0) return;
-        this.playGong();
-        setTimeout(() => this.playJadeChime(), 150);
-      }
+      playStaffSwing(combo, heavy) { this.cue('swing', {pitch:heavy?.8:combo===1?.94:1}); }
+      playStaffHit(heavy) { this.cue(heavy?'finish':'hit'); }
+      playStaffSmash(heavy) { this.cue('smash', {pitch:heavy?.89:1.08}); }
+      playHoundBark() { this.cue('roar'); }
+      playAnvilClang() { this.cue('guard'); }
+      playBowShoot() { this.cue('bow'); }
+      playGong() { this.cue('gong'); }
+      playJadeChime() { this.cue('jade'); }
+      playPeachBite() { this.cue('heal'); }
+      playDash() { this.cue('dash'); }
+      playLightning() { this.cue('bolt'); }
+      playFire() { this.cue('fire'); }
+      playAwaken() { this.cue('awaken'); }
     }
 
     const sound = new SoundEngine();
-    window.addEventListener('click', () => sound.init(), { once: true });
-    window.addEventListener('keydown', () => sound.init(), { once: true });
+    // A browser can interrupt the context again after a phone call or app switch.
+    function unlockAudio() {
+      if (!sound.ctx || sound.ctx.state !== 'running') sound.init();
+    }
+    for (const event of ['keydown','touchend','pointerup','click']) {
+      window.addEventListener(event, unlockAudio, {capture:true, passive:true});
+    }
 
     function toggleMute() { journeyCombat.toggleMute(); }
 
@@ -2799,6 +3089,15 @@
       if (node.nodeValue !== next) node.nodeValue = next;
     }
 
+    function openingHint() {
+      if (gameState.playableHero === 'wukong') return matchMedia('(pointer:coarse), (max-width:900px)').matches
+        ? uiText('摇杆移动 · 按住攻击 · 松开摇杆自动瞄准 · 点伸棍突刺', 'Move with the stick. Hold attack or tap Extend. Release the stick to auto-aim.')
+        : uiText('WASD 移动 · 左键回气 · X 伸棍 · 2 聚敌 → 3 震晕 → 1 旋风 · V 秘卷', 'WASD move · Strike for Qi · X extend · 2 Pull → 3 Stun → 1 Spin · V Scrolls');
+      return matchMedia('(pointer:coarse), (max-width:900px)').matches
+        ? uiText('按住攻击，松开摇杆自动瞄准。收集三枚灵印强化近战。','Hold Attack and release the stick to auto-aim. Gather 3 seals for a stronger strike.')
+        : uiText('按住左键攻击 · 收集三枚灵印或在命中瞬间按空格闪避，强化下一击','Hold left click to attack. Collect 3 seals or press Space at impact to empower your next hit.');
+    }
+
     function applyGameLanguage() {
       languageMutationActive = true;
       const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -2817,6 +3116,8 @@
       document.title = gameState.language === 'en' ? EN_TEXT['西游记：孙悟空正传 (100章动作肉鸽)'] : '西游记：孙悟空正传 (100章动作肉鸽)';
       document.getElementById('lang-zh-btn')?.classList.toggle('active', gameState.language === 'zh');
       document.getElementById('lang-en-btn')?.classList.toggle('active', gameState.language === 'en');
+      const opening = document.querySelector('#tutorial-card[data-opening]');
+      if (opening) opening.innerText = openingHint();
       languageMutationActive = false;
     }
 
@@ -2859,7 +3160,10 @@
       if (knob) knob.style.transform = 'translate(0, 0)';
       try {
         player.combatInputQueue = [];
+        staffArts.cancelQueue();
+        player.order = null;
         player.bufferedDash = 0;
+        player.bufferedThrust = 0;
         player.clearCombatComboSequence?.();
       } catch (_) {
         // Player is created later during initial script evaluation.
@@ -2936,7 +3240,8 @@
     // Shared dialog focus entry and keyboard trap for every overlay. Reward
     // dialogs intentionally require a choice, but they no longer leak focus into combat.
     let modalRestoreTarget = null;
-    const getModalFocusables = modal => Array.from(modal.querySelectorAll('button, select, [href], [tabindex]:not([tabindex="-1"])'))
+    const getModalFocusables = modal => Array.from((modal.querySelector('#quiz-host')?.shadowRoot || modal)
+      .querySelectorAll('button, select, [href], [tabindex]:not([tabindex="-1"])'))
       .filter(el => !el.disabled && el.getClientRects().length > 0);
     const modalObserver = new MutationObserver(records => {
       records.forEach(record => {
@@ -2944,7 +3249,9 @@
         if (modal.style.display === 'flex') {
           modalRestoreTarget = document.activeElement;
           const focusables = getModalFocusables(modal);
-          if (focusables.length) window.setTimeout(() => focusables[0].focus(), 0);
+          if (focusables.length && modal.id !== 'quiz-modal') window.setTimeout(() => {
+            if (modal.style.display === 'flex' && !modal.contains(document.activeElement)) focusables[0].focus();
+          }, 0);
         } else if (modalRestoreTarget && modalRestoreTarget.isConnected) {
           modalRestoreTarget.focus?.();
           modalRestoreTarget = null;
@@ -2957,14 +3264,34 @@
       const modal = Array.from(document.querySelectorAll('.modal-overlay')).find(el => getComputedStyle(el).display !== 'none');
       if (!modal) return;
       const focusables = getModalFocusables(modal);
-      if (!focusables.length) return;
+      if (!focusables.length) { e.preventDefault(); return; }
+      const focused = e.composedPath()[0];
+      if (!focusables.includes(focused)) {
+        e.preventDefault();
+        focusables[e.shiftKey ? focusables.length - 1 : 0].focus();
+        return;
+      }
       const first = focusables[0];
       const last = focusables[focusables.length - 1];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      if (e.shiftKey && focused === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && focused === last) { e.preventDefault(); first.focus(); }
     });
 
     window.addEventListener('keydown', (e) => {
+      if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.key === 'Tab') return;
+      if (e.key === ' ' && e.target.closest?.('#staff-arts button, #extend-staff, #staff-guide button')) return;
+      if (gameState.hasStarted) {
+        const key = e.key.toLowerCase();
+        if (key === 'v' || (key === 'escape' && document.getElementById('staff-guide').style.display === 'flex')) {
+          if (!e.repeat) staffArts.toggleGuide();
+          return;
+        }
+        if (key === '4' && !e.repeat) staffArts.drink();
+        if (['1','2','3'].includes(key) && !isGameplayPaused()) {
+          if (!e.repeat) staffArts.request(Number(key)-1);
+          return;
+        }
+      }
       gameState.keys[e.key.toLowerCase()] = true;
 
       const buddhaModal = document.getElementById('buddha-modal');
@@ -2996,6 +3323,7 @@
 
       if (!gameState.hasStarted || isGameplayPaused()) return;
 
+      if (e.key.toLowerCase() === 'x' && !e.repeat) player.extendStaff();
       if (e.key.toLowerCase() === 'c') {
         e.preventDefault();
         openComboList(false);
@@ -3004,7 +3332,7 @@
 
       if ([' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) e.preventDefault();
 
-      if (e.key === ' ' || e.key === 'Shift') {
+      if (e.key === ' ' || (e.key === 'Shift' && !e.target.closest?.('button'))) {
         if (!e.repeat) player.requestDash();
       }
       if (e.key.toLowerCase() === 'e') {
@@ -3033,17 +3361,31 @@
     });
 
     function arenaZoom() {
-      return Math.min(1, Math.max(.61, Math.min(viewWidth, viewHeight) / 660));
+      const base = Math.min(1, Math.max(.61, Math.min(viewWidth, viewHeight) / 660));
+      return base * (window.sageStage && gameState.hasStarted ? window.sageStage.zoom() : 1);
     }
 
-    window.addEventListener('mousemove', (e) => {
+    function aimPointer(e) {
+      if (!gameState.hasStarted || isGameplayPaused()) return;
       const zoom = arenaZoom();
       gameState.mouse.x = viewWidth/2 + (e.clientX - viewWidth/2)/zoom;
-      gameState.mouse.y = viewHeight/2 + (e.clientY - viewHeight/2)/zoom;
+      gameState.mouse.y = viewHeight/2 + (e.clientY - viewHeight/2)/zoom/(window.sageStage?.active ? window.sageStage.depth : 1);
+    }
+    window.addEventListener('mousemove', aimPointer);
+    const extendButton = document.getElementById('extend-staff');
+    const touchHud = matchMedia('(pointer:coarse), (max-width:900px)');
+    const narrowArts = matchMedia('(max-width:650px) and (orientation:portrait)');
+    extendButton.addEventListener('click', () => {
+      if (!gameState.hasStarted || isGameplayPaused()) return;
+      aimTouchAttack();
+      player.extendStaff();
     });
 
     window.addEventListener('mousedown', (e) => {
       if (!gameState.hasStarted || isGameplayPaused() || e.target.closest?.('button, input, select, summary')) return;
+      aimPointer(e);
+      if (staffArts.order(e)) { e.preventDefault(); return; }
+      player.order = null;
       if (e.button === 0) {
         gameState.mouse.isDown = true;
         player.handleCombatInput('L');
@@ -3456,7 +3798,7 @@
 
     function getRuyiWorldShaft(originX, originY, angle, profile, progress, reach, handAnchor = {x:0,y:0}) {
       const frame = getRuyiTemporalFrame(progress);
-      const shaftAngle = profile?.mode === 'ring' ? getRuyiSweepFrameAngle(progress, angle) : angle;
+      const shaftAngle = handAnchor?.sweepAngle ?? (profile?.mode === 'ring' ? getRuyiSweepFrameAngle(progress, angle) : angle);
       const gripX = originX + (handAnchor?.x || 0);
       const gripY = originY + (handAnchor?.y || 0);
       const paintedReach = Math.max(1, reach || profile?.baseReach || 1);
@@ -3821,8 +4163,30 @@
       return null;
     }
 
+    // The ledger always holds whole ranks. Only convert at the point of
+    // combat or preview. No level is spent, rounded down or lost on reload.
+    function combatRank(level = 1) {
+      const raw = Math.max(1, level);
+      if (!standardJourney() || raw <= 16) return raw;
+      return 16 + 6 * Math.log1p((raw - 16) / 6);
+    }
+
+    function staffPower(level = 1) {
+      const rank = combatRank(level);
+      // Learning the staff along the route covers part of the shortfall
+      // when the gates have offered very little attack gear.
+      const practice = standardJourney() && gameState.chamberIndex > 12
+        ? Math.max(0, gameState.chamberIndex / 5 - rank) * .60 : 0;
+      return 1 + .30 * (rank - 1 + practice);
+    }
+
+    // An effect based on an already boosted hit should not grow quadratically.
+    function secondaryRank(rank) {
+      return standardJourney() && rank > 5 ? 5 + 3 * Math.log1p((rank - 5) / 3) : rank;
+    }
+
     function getAttackComboPreview(level = 1) {
-      const multiplier = 1 + 0.30 * (Math.max(1, level) - 1);
+      const multiplier = staffPower(level);
       const baseCombo = player?.weaponStyle === 'titan' ? [140, 190, 380] : [55, 75, 135];
       const staffFactor = player?.hasRuyiStaff === false ? 0.68 : 1;
       return baseCombo.map(value => Math.round(value * multiplier * staffFactor));
@@ -3836,7 +4200,7 @@
     function getPeachRankForecast(boon) {
       const level = Math.max(1, boon.level || 1);
       const elixirRanks = player.hasBoon('laojun_elixir') ? player.getBoonLevel('laojun_elixir') : 0;
-      const guaranteedGain = 1 + elixirRanks;
+      const guaranteedGain = 1 + elixirRanks + jqBonusRanks;
       const masterworkChance = player.hasBoon('luban_masterwork') ? 0.5 : 0;
       return {
         level,
@@ -3865,8 +4229,8 @@
     const rankScaled = (base, step, rank) => cleanPreviewNumber(base * (1 + step * (Math.max(1, rank) - 1)));
     const percentScaled = (base, step, rank, cap = Infinity) => cleanPreviewNumber(Math.min(cap, base + step * (Math.max(1, rank) - 1)));
     const currentWeaponProfile = () => RUYI_WEAPON_PROFILES[player?.weaponStyle] || RUYI_WEAPON_PROFILES.normal;
-    const currentWeaponRank = () => Math.max(1, player?.boons?.weapon?.level || 1);
-    const currentSpecialRank = () => Math.max(1, player?.boons?.special?.level || 1);
+    const currentWeaponRank = () => combatRank(player?.boons?.weapon?.level);
+    const currentSpecialRank = () => combatRank(player?.boons?.special?.level);
     const hasStaffFactor = () => player?.hasRuyiStaff === false ? 0.68 : 1;
     const flyingStaffHitAtSpecialRank = rank => cleanPreviewNumber(120 * currentWeaponProfile().damage * (1 + 0.18 * (currentWeaponRank() - 1)) * (1 + 0.35 * (rank - 1)) * hasStaffFactor());
     const weaponHitAtRank = (profile, rank) => cleanPreviewNumber(120 * profile.damage * (1 + 0.18 * (rank - 1)) * (1 + 0.35 * (currentSpecialRank() - 1)) * hasStaffFactor());
@@ -3883,9 +4247,9 @@
       nezha_strike: f => [rankPreviewStat('三秒灼烧总伤害', 'Total burn damage over 3 seconds', f, r => rankScaled(60, .35, r))],
       laojun_strike: f => [rankPreviewStat('三昧真火额外伤害', 'Samadhi-Fire bonus damage', f, r => rankScaled(50, .35, r))],
       aoguang_strike: f => [rankPreviewStat('重水额外伤害', 'Tidal bonus damage', f, r => rankScaled(40, .35, r)), rankPreviewStat('击退强度', 'Knockback force', f, r => 130 + r * 20)],
-      bull_strike: f => [rankPreviewStat('额外重击伤害', 'Extra heavy-hit damage', f, r => percentScaled(40, 10, r), '%', '%')],
+      bull_strike: f => [rankPreviewStat('额外重击伤害', 'Extra heavy-hit damage', f, r => percentScaled(40, 10, secondaryRank(r)), '%', '%')],
       ironfan_strike: f => [rankPreviewStat('罡风穿甲伤害', 'Piercing gale damage', f, r => rankScaled(35, .35, r))],
-      buddha_palm_strike: f => [rankPreviewStat('终结佛掌范围伤害', 'Finisher palm area damage', f, r => percentScaled(40, 8, r), '% 本次伤害', '% of hit damage')],
+      buddha_palm_strike: f => [rankPreviewStat('终结佛掌范围伤害', 'Finisher palm area damage', f, r => percentScaled(40, 8, secondaryRank(r)), '% 本次伤害', '% of hit damage')],
       yanluo_strike: f => [rankPreviewStat('三秒后死印伤害', 'Life-and-Death Seal after 3 seconds', f, r => rankScaled(70, .35, r))],
       change_strike: f => [rankPreviewStat('寒月额外伤害', 'Frost-Moon bonus damage', f, r => rankScaled(35, .35, r)), rankPreviewStat('冻结时间', 'Freeze duration', f, r => cleanPreviewNumber(1.2 + (r - 1) * .15), ' 秒', 's')],
 
@@ -3942,7 +4306,14 @@
           getAttackComboPreview(forecast.maxLevel).join('/')
         ));
       }
-      lines.push(...previewer(forecast));
+      const slot = getBoonSlotKey(boon.slot);
+      const combat = ['attack','special','cast','weapon'].includes(slot);
+      const stats = combat ? { ...forecast, level:combatRank(forecast.level),
+        minLevel:combatRank(forecast.minLevel), maxLevel:combatRank(forecast.maxLevel) } : forecast;
+      lines.push(...previewer(stats));
+      if (combat && standardJourney() && forecast.maxLevel > 16) {
+        lines.push('<div class="boon-upgrade-note">' + uiText('十六重后威力增幅递减，保留全部重数。','Power gains taper above rank 16. All ranks are kept.') + '</div>');
+      }
       const rankRange = forecast.minLevel === forecast.maxLevel ? `${forecast.minLevel}` : `${forecast.minLevel}–${forecast.maxLevel}`;
       const note = forecast.masterworkChance > 0
         ? `<div class="boon-upgrade-note">${uiText('巧夺天工：下列右侧范围包含 50% 额外再升 1 重的结果。', 'Peerless Craftsmanship: right-side ranges include the 50% chance for one additional rank.')}</div>`
@@ -4001,6 +4372,8 @@
         this.attackDuration = 0;
         this.attackMaxDuration = 0.22;
         this.attackAngle = 0;
+        this.bufferedThrust = 0;
+        this.extensionCooldown = 0;
         this.attackCooldown = 0;
         this.attackLunge = 0;
         this.pendingAttack = null;
@@ -4071,10 +4444,12 @@
       }
 
       resetForRun() {
+        staffArts.reset();
         // Health earned from peaches, elixirs, gates, doctrines, and story
         // rewards lasts for the whole journey, but a genuinely new journey
         // starts a fresh run-health ledger. Checkpoint restore reinstates it.
         this.runMaxHpBonus = 0;
+        this.dashRechargeTimer = this.specialCooldown = this.castCooldown = 0;
         this.applyMetaUpgrades();
         this.hp = this.maxHp;
         this.qi = this.maxQi;
@@ -4104,6 +4479,8 @@
         this.activeComboMove = null;
         this.isAttacking = false;
         this.attackDuration = 0;
+        this.bufferedThrust = 0;
+        this.extensionCooldown = 0;
         this.attackCooldown = 0;
         this.pendingAttack = null;
         this.pendingSpecial = null;
@@ -4256,6 +4633,7 @@
       }
 
       triggerSignature() {
+        if (this.staffArt) return;
         if (gameState.playableHero === 'erlang') this.triggerErlangManifestation();
         else this.triggerTransformation();
       }
@@ -4538,6 +4916,11 @@
           }
         }
 
+        if (this.extensionCooldown > 0) this.extensionCooldown -= dt;
+        if (this.bufferedThrust > 0) {
+          this.bufferedThrust -= dt;
+          if (!this.isAttacking && this.attackCooldown <= 0) this.extendStaff(false);
+        }
         if (this.attackCooldown > 0) this.attackCooldown -= dt;
         if (this.specialCooldown > 0) this.specialCooldown -= dt;
         if (this.houndCooldown > 0) this.houndCooldown = Math.max(0, this.houndCooldown - dt);
@@ -4576,6 +4959,9 @@
         if (gameState.keys['d'] || gameState.keys['arrowright']) moveX += 1;
         moveX += gameState.mobileMove.x;
         moveY += gameState.mobileMove.y;
+        if (moveX || moveY) this.order = null;
+        const path = this.order && staffArts.navigate();
+        if (path) { moveX = path.x; moveY = path.y; }
 
         const len = Math.hypot(moveX, moveY);
         if (len > 0) {
@@ -4640,6 +5026,7 @@
           }
         } else {
           let curSpeed = this.baseSpeed;
+          if (this.staffArt) curSpeed *= this.staffArt.id === 'spin' ? .82 : .25;
           if (this.isAwakened) curSpeed *= 1.4;
           if (gameState.playableHero === 'erlang' && this.isManifested) curSpeed *= 1.12;
           if (activeForm) curSpeed *= activeForm.speed;
@@ -4653,6 +5040,7 @@
             this.y += Math.sin(this.attackAngle) * this.attackLunge * dt;
           }
 
+          if (path && dt > 0) curSpeed = Math.min(curSpeed, path.d/dt);
           this.vx = moveX * curSpeed;
           this.vy = moveY * curSpeed;
           this.x += this.vx * dt;
@@ -4693,8 +5081,9 @@
             this.performDash();
           }
         }
-        this.tryConsumeCombatInput();
-        if (gameState.mouse.isDown && !this.isAttacking && !this.isCastingSpell && this.attackCooldown <= 0 && this.combatInputQueue.length === 0) {
+        staffArts.tick(dt);
+        if (!this.staffArt) this.tryConsumeCombatInput();
+        if (!this.staffArt && gameState.mouse.isDown && !this.isAttacking && !this.isCastingSpell && this.attackCooldown <= 0 && this.combatInputQueue.length === 0) {
           if (heldTouchAttack !== null) aimTouchAttack();
           this.handleCombatInput('L');
         }
@@ -4702,6 +5091,17 @@
         if (this.isAttacking) {
           this.attackDuration -= dt;
           const attackProgress = 1 - (this.attackDuration / this.attackMaxDuration);
+          // Start the air pass just before the authored contact frame. A miss
+          // still sweeps through the air, but can never produce an armor hit.
+          const strike = this.pendingAttack;
+          if (strike && !strike.swingPlayed) {
+            const contact = strike.ruyiContactProfile?.mode === 'ring' ? .12 : strike.contactAt;
+            if ((contact - attackProgress) * this.attackMaxDuration <= (strike.isTitan ? .16 : .122)) {
+              strike.swingPlayed = true;
+              if (strike.comboMove?.id === 'long_thrust') sound.cue('thrust');
+              else sound.playStaffSwing(strike.currentCombo, strike.isTitan);
+            }
+          }
           if (this.pendingAttack?.ruyiContactProfile?.mode === 'ring') {
             const authoredSweepProgress = getRuyiAuthoredProgress(
               attackProgress,
@@ -4778,6 +5178,7 @@
       }
 
       handleCombatInput(token) {
+        if (this.staffArt) return;
         if (token === 'R' && !this.comboInputSequence) {
           this.performRightClickSkill();
           return;
@@ -4788,9 +5189,27 @@
       }
 
       tryConsumeCombatInput() {
-        if (!this.combatInputQueue.length || this.isDashing || this.isAttacking || this.isCastingSpell || this.isSpecialActive || this.attackCooldown > 0) return;
+        if (this.staffArt || !this.combatInputQueue.length || this.isDashing || this.isAttacking || this.isCastingSpell || this.isSpecialActive || this.attackCooldown > 0) return;
         const next = this.combatInputQueue.shift();
         this.performAttack(next.token, next.comboMove);
+      }
+
+      extendStaff(buffer = true) {
+        if (this.staffArt) return;
+        if (gameState.playableHero !== 'wukong' || this.isTransformed || this.extensionCooldown > 0) return;
+        if ((this.isAttacking || this.attackCooldown > 0) && buffer) {
+          this.bufferedThrust = Math.max(this.attackCooldown, this.attackDuration) + .14;
+          return;
+        }
+        // One precise, piercing thrust. Preserve campaign, forge and awakening multipliers.
+        if (this.performAttack('X', {
+          id:'long_thrust', effect:'pierce', damage:.73, reach:this.weaponStyle === 'extend' ? 3.6 : 2.8,
+          duration:1.18, contactAt:.48, nameZh:'长棍突刺', nameEn:'Extending Thrust'
+        })) {
+          this.bufferedThrust = 0;
+          this.extensionCooldown = 1.8;
+          this.clearCombatComboSequence();
+        }
       }
 
       performAttack(attackToken = 'L', comboMove = null) {
@@ -4831,7 +5250,6 @@
           this.facing = dx < 0 ? -1 : 1;
         }
 
-        sound.playStaffSwing(currentCombo, isTitan);
 
         let baseDmg = isErlang ? 50 : (isTitan ? 140 : 55);
         // Wukong melee reach is now the authored staff-tip distance, not a
@@ -4911,10 +5329,7 @@
           reach *= 0.76;
         }
 
-        if (this.boons.attack) {
-          const lvl = this.boons.attack.level || 1;
-          baseDmg *= (1 + 0.3 * (lvl - 1));
-        }
+        baseDmg *= staffPower(this.boons.attack?.level);
 
         if (comboMove) {
           baseDmg *= comboMove.damage;
@@ -4926,7 +5341,7 @@
           this.attackDuration = this.attackMaxDuration;
           this.attackLunge *= comboMove.effect === 'spin' ? 0.55 : 0.82;
           const presentation = getActiveComboPresentation(comboMove);
-          floatingTexts.push(new FloatingText(this.x, this.y - 62, presentation.name, isErlang ? '#93c5fd' : getAlignmentPalette().primary));
+          if (attackToken !== 'X') floatingTexts.push(new FloatingText(this.x, this.y - 62, presentation.name, isErlang ? '#93c5fd' : getAlignmentPalette().primary));
         }
 
         const fxColor = this.getActiveGodColor();
@@ -4939,6 +5354,10 @@
         this.activeRuyiContactProfile = ruyiContactProfile;
         this.activeAttackReach = reach;
         this.activeAttackContactAt = ruyiContactAt;
+        const windup = this.attackMaxDuration * ruyiContactAt;
+        if (attackToken === 'X' || (currentCombo === 2 && ruyiContactProfile?.mode !== 'ring')) {
+          sound.cue('charge', {duration:windup,group:'windup',level:attackToken === 'X'?1:.72});
+        }
         this.pendingAttack = {
           baseDmg,
           reach,
@@ -4963,7 +5382,11 @@
         if (!pending) return;
         const { baseDmg, reach, arc, currentCombo, isTitan, isExtend, fxColor, slashType, formProfile, attackAngle, isErlang, comboMove, ruyiContactProfile } = pending;
         const isProgressiveSweep = ruyiContactProfile?.mode === 'ring' && sweepProgress !== null;
-        if (!isProgressiveSweep) this.pendingAttack = null;
+        if (!isProgressiveSweep) {
+          this.pendingAttack = null;
+          sound.mix?.stop('windup');
+          if (ruyiContactProfile?.mode === 'slam') sound.cue('slam',{pitch:isTitan?.89:1.08});
+        }
         if (isProgressiveSweep && !pending.hitTargets) pending.hitTargets = new Set();
         let hitAny = false;
         let impactFxBudget = 3;
@@ -5063,6 +5486,7 @@
               if (this.alignmentDashEmpowered) finalDmg *= 1 + (this.alignmentEffects?.dashDamage || 0);
 
               const isHeavyHit = currentCombo > 0 || isTitan || this.isAwakened;
+              finalDmg = staffArts.melee(enemy, pending, finalDmg);
               finalDmg = journeyCombat.melee(this, enemy, finalDmg, pending);
               finalDmg = guardians.strike(this, enemy, finalDmg, pending);
               enemy.takeDamage(finalDmg, crit, isHeavyHit);
@@ -5126,9 +5550,9 @@
         });
 
         if (hitAny) {
-          sound.playStaffHit(isTitan);
-          if (currentCombo === 2 || isTitan) sound.playStaffSmash(isTitan);
           if (!pending.contactFeedbackPlayed) {
+            if (ruyiContactProfile?.mode === 'slam') sound.cue('hit',{level:.52});
+            else sound.playStaffHit(isTitan || (currentCombo === 2 && comboMove?.id !== 'long_thrust'));
             createScreenShake(currentCombo === 2 ? (isTitan ? 8 : 5) : (currentCombo === 1 ? 3 : 2));
             beginConfirmedMeleeHitStop(currentCombo === 2 || isTitan ? .095 : .055);
             pending.contactFeedbackPlayed = true;
@@ -5327,6 +5751,7 @@
 
       procAttackBoonOnHit(enemy, id, level, dealtDamage, emitFx) {
         const metaPower = this.metaDamageMultiplier || 1;
+        level = combatRank(level);
         const rankScale = 1 + 0.35 * (level - 1);
         if (id === 'luban_anvil_strike') {
           if (emitFx) { sound.playAnvilClang(); fxList.push(new ElementalSlashFX(this.x, this.y, this.attackAngle, 'anvil', 155)); }
@@ -5341,7 +5766,7 @@
           if (emitFx) fxList.push(new Shockwave(this.x, this.y, 58, '#34d399'));
         } else if (id === 'nezha_strike') {
           if (emitFx) { sound.playFire(); fxList.push(new ElementalSlashFX(this.x, this.y, this.attackAngle, 'fire', 150)); }
-          enemy.applyBurn(60 * rankScale * metaPower, 3);
+          enemy.applyBurn(20 * rankScale * metaPower, 3);
         } else if (id === 'laojun_strike') {
           if (emitFx) { sound.playFire(); fxList.push(new ElementalSlashFX(this.x, this.y, this.attackAngle, 'alchemy', 150)); }
           enemy.takeDamage(50 * rankScale * metaPower, false, true);
@@ -5361,9 +5786,9 @@
           enemy.knockbackY += Math.sin(this.attackAngle) * 120;
         } else if (id === 'bull_strike') {
           if (emitFx) fxList.push(new GroundFissureFX(this.x, this.y, this.attackAngle, 145, '#ea580c'));
-          enemy.takeDamage(dealtDamage * (0.40 + 0.10 * (level - 1)), false, true);
+          enemy.takeDamage(dealtDamage * (0.40 + 0.10 * (secondaryRank(level) - 1)), false, true);
         } else if (id === 'buddha_palm_strike' && this.currentCombo === 2 && emitFx) {
-          const palmDamage = dealtDamage * (0.40 + 0.08 * (level - 1));
+          const palmDamage = dealtDamage * (0.40 + 0.08 * (secondaryRank(level) - 1));
           enemies.filter(target => target.alive && !target.isAlly && Math.hypot(target.x - enemy.x, target.y - enemy.y) <= 125 + target.radius)
             .forEach(target => target.takeDamage(palmDamage, false, true));
           fxList.push(new ColossalStaffNovaFX(enemy.x, enemy.y, 125, '#facc15'));
@@ -5371,7 +5796,9 @@
         } else if (id === 'yanluo_strike') {
           if (emitFx) fxList.push(new ElementalSlashFX(enemy.x, enemy.y, this.attackAngle, 'alchemy', 105));
           const markedTarget = enemy;
-          setTimeout(() => { if (markedTarget.alive) markedTarget.takeDamage(70 * rankScale * metaPower, false, true); }, 3000);
+          scheduleCombatAction(3, () => {
+            if (markedTarget.alive) markedTarget.takeDamage(70 * rankScale * metaPower, false, true);
+          });
         }
       }
 
@@ -5511,6 +5938,7 @@
       }
 
       performSpecial() {
+        if (this.staffArt) return;
         if (this.specialCooldown > 0 || this.isDashing || this.isCastingSpell || this.isAttacking || this.isSpecialActive) return;
         this.specialCooldown = 1.45;
         this.isSpecialActive = true;
@@ -5519,9 +5947,9 @@
         this.specialDuration = this.specialMaxDuration;
 
         const weaponProfile = RUYI_WEAPON_PROFILES[this.weaponStyle] || RUYI_WEAPON_PROFILES.normal;
-        const weaponLevel = this.boons.weapon?.level || 1;
+        const weaponLevel = combatRank(this.boons.weapon?.level);
         const isTitan = weaponProfile.id === 'titan';
-        sound.playStaffSwing(2, isTitan);
+        sound.cue('charge',{duration:this.specialMaxDuration*.20,group:'windup'});
 
         const worldMouseX = gameState.mouse.x - viewWidth / 2 + this.x;
         const worldMouseY = gameState.mouse.y - viewHeight / 2 + this.y;
@@ -5548,7 +5976,7 @@
           }
         }
         if (this.boons.special) {
-          const lvl = this.boons.special.level || 1;
+          const lvl = combatRank(this.boons.special.level);
           baseDmg *= (1 + 0.35 * (lvl - 1));
         }
         baseDmg *= 1 + (this.alignmentSpecialDamage || 0);
@@ -5579,6 +6007,8 @@
           return;
         }
         const { angle, maxRange, baseDmg, fxColor, isTitan, weaponProfile, formProfile } = pending;
+        sound.mix?.stop('windup');
+        sound.cue('throw');
         const projectile = new RuyiBoomerangProjectile(this, angle, maxRange, baseDmg, fxColor, weaponProfile, formProfile);
         projectiles.push(projectile);
         this.onRuyiCreated(projectile);
@@ -5680,7 +6110,7 @@
       applySpecialBoonOnHit(enemy, isReturn, travelAngle, source) {
         const boon = this.boons.special;
         if (!boon || !enemy.alive) return;
-        const levelScale = 1 + 0.22 * ((boon.level || 1) - 1);
+        const levelScale = 1 + 0.22 * (combatRank(boon.level) - 1);
         if (boon.id === 'erlang_special') {
           enemy.takeDamage(32 * levelScale, false, false);
           fxList.push(new AnimatedLightningStrike(enemy.x, enemy.y));
@@ -5699,7 +6129,7 @@
           enemy.takeDamage(38 * levelScale, false, true);
           fxList.push(new AnimatedFireExplosion(enemy.x, enemy.y, 42));
         } else if (boon.id === 'aoguang_special') {
-          enemy.applyFreeze(0.65 + 0.08 * (boon.level || 1));
+          enemy.applyFreeze(0.65 + 0.08 * combatRank(boon.level));
           fxList.push(new AnimatedWaterWave(enemy.x, enemy.y, travelAngle));
         } else if (boon.id === 'bull_special') {
           enemy.knockbackX += Math.cos(travelAngle) * 210;
@@ -5839,6 +6269,7 @@
       }
 
       performCast() {
+        if (this.staffArt) return;
         if (gameState.playableHero === 'erlang') {
           this.performErlangJudgmentArray();
           return;
@@ -5855,7 +6286,7 @@
         this.qi -= 75;
         this.castCooldown = 1.0;
 
-        sound.playJadeChime();
+        sound.cue('charge',{duration:.35});
 
         const worldMouseX = gameState.mouse.x - viewWidth / 2 + this.x;
         const worldMouseY = gameState.mouse.y - viewHeight / 2 + this.y;
@@ -5902,9 +6333,9 @@
 
         for (let i = 0; i < 8; i++) {
           const spawnDelay = i * 0.04;
-          setTimeout(() => {
+          scheduleCombatAction(spawnDelay, () => {
             fxList.push(new GlowingHairTrailFX(this.x, this.y - 15, worldMouseX + (Math.random()*120 - 60), worldMouseY + (Math.random()*120 - 60), fxColor));
-          }, spawnDelay * 1000);
+          });
         }
 
         const cloneCount = 7;
@@ -5913,10 +6344,10 @@
           const spawnR = 30 + Math.random() * 110;
           const cloneX = worldMouseX + Math.cos(ang) * spawnR;
           const cloneY = worldMouseY + Math.sin(ang) * spawnR;
-          setTimeout(() => {
+          scheduleCombatAction(.18 + i * .04, () => {
             monkeyClones.push(new HouZhiHouShunClone(cloneX, cloneY, worldMouseX, worldMouseY));
             fxList.push(new RadialSparksFX(cloneX, cloneY, 6, '#facc15', 30));
-          }, 180 + i * 40);
+          });
         }
 
         floatingTexts.push(new FloatingText(this.x, this.y - 50, uiText('身外身法 · 吹毛成兵!', 'Hair-Clone Art · Pluck Hair into Soldiers!'), '#facc15'));
@@ -5925,7 +6356,7 @@
       triggerCastTick() {
         if (!this.castActive) return;
         const boonId = this.castActive.boonId || this.boons.cast?.id;
-        const rank = this.boons.cast?.level || 1;
+        const rank = combatRank(this.boons.cast?.level);
         const power = this.metaDamageMultiplier || 1;
         const targets = enemies.filter(enemy => enemy.alive && !enemy.isAlly &&
           Math.hypot(enemy.x - this.castActive.x, enemy.y - this.castActive.y) <= this.castActive.radius + enemy.radius);
@@ -5990,6 +6421,13 @@
       }
 
       requestDash() {
+        this.order = null;
+        if (this.staffArt) {
+          if (this.staffArt.id !== 'spin' || this.dashCharges <= 0) return;
+          this.staffArt = null;
+          staffArts.cancelQueue();
+          sound.mix?.stop('spin');
+        }
         // Briefly buffer a tap during the end of an attack, ahead of auto-repeat.
         if (!this.isDashing && (this.isAttacking || this.isCastingSpell || this.isSpecialActive)) {
           this.bufferedDash = .19;
@@ -6127,14 +6565,23 @@
       }
 
       takeDamage(amount) {
-        if (isGameplayPaused() || !Number.isFinite(amount) || amount <= 0) return;
+        if (gameState.chamberCleared || isGameplayPaused() || !Number.isFinite(amount) || amount <= 0) return;
         if (this.isDashing) { guardians.avoid(this); return; }
         if ((this.isAwakened && gameState.playableHero !== 'erlang') || this.invulnTimer > 0) return;
         // NG+ enemy contact, projectile, boss and hazard damage all converge
         // here. Scale once at the player boundary so no attack family silently
         // keeps the old 1.2x modifier or accidentally receives the bonus twice.
         if (gameState.isNewGamePlus) amount *= NG_PLUS_ENEMY_DAMAGE_MULTIPLIER;
+        // Ease into mixed packs before the full staff. Late packs need to
+        // keep pace with earned hearts even when the elite is gone.
+        if (standardJourney() && gameState.isBossChamber) {
+          // The training staff has less reach and power until Ao Guang surrenders.
+          amount = Math.min(amount, this.maxHp * (this.hasRuyiStaff ? .45 : .33));
+        } else if (standardJourney()) {
+          amount *= Math.min(1, .58 + gameState.chamberIndex * .022) + Math.max(0, gameState.chamberIndex - 30) * .009;
+        }
         if (gameState.playableHero === 'erlang' && (this.isAwakened || this.isManifested)) amount *= 0.75;
+        if (this.staffArt) amount *= 1 - .15 * staffArts.rank('iron');
         amount *= 1 - Math.max(0, this.alignmentDamageReduction || 0);
         if (this.hp <= this.maxHp * .25) amount *= 1 - Math.max(0, this.alignmentLowHpReduction || 0);
         this.timeSinceDamage = 0;
@@ -6225,6 +6672,7 @@
           if (amount <= 0) { updateHUD(); return; }
         }
 
+        if (amount > 0) sound.cue('hurt');
         this.hp = Math.max(0, this.hp - amount);
         this.invulnTimer = Math.max(this.invulnTimer, 0.55);
         createScreenShake(5);
@@ -6514,6 +6962,13 @@
       }
 
       getRuyiBodyHandAnchor(progress, profile = this.activeRuyiContactProfile) {
+        if (window.sageStage?.active && this === player && gameState.playableHero === 'wukong') {
+          // Unlike the eight-cell sprite strip the jointed staff can trace
+          // every intermediate angle. Both impact and pose use this segment.
+          const spin = profile?.mode === 'ring';
+          const a = this.attackAngle + (spin ? Math.PI*2*Math.max(0,Math.min(1,(progress-.12)/.78)) : 0);
+          return { x:18*Math.cos(a), y:18*Math.sin(a), sweepAngle:spin ? a : undefined };
+        }
         const baseScaleFactor = this.isAwakened ? 1.12 : (this.weaponStyle === 'titan' ? 1.06 : 1);
         return getRuyiTemporalHandAnchor(this.attackAngle, profile || RUYI_CONTACT_PROFILES.arc, progress, baseScaleFactor);
       }
@@ -7691,6 +8146,9 @@
     const beastArt = JourneyBeasts.load();
     const ENEMY_TYPES = {
       ...JourneyBeasts.types,
+      mountain_archer: { name:'松林弓手', nameEn:'Pine Archer', maxHp:104, speed:96, radius:23, behavior:'ranged_archer', campaignSheet:'campaign_characters_act1', campaignRow:0 },
+      jade_weaver: { name:'碧玉蛛', nameEn:'Jade Weaver', maxHp:92, speed:114, radius:22, behavior:'ranged_spider', campaignSheet:'campaign_characters_act1', campaignRow:0 },
+      shrine_keeper: { name:'镇山石卫', nameEn:'Stone Warden', maxHp:242, speed:79, radius:34, behavior:'mini_boss_golem', campaignSheet:'campaign_characters_act1', campaignRow:0 },
       fengshen_zhang_guifang: { name:'青龙关·张桂芳', nameEn:'Zhang Guifang · Soul-Calling General', isBoss:true, maxHp:9200, speed:170, radius:54, behavior:'campaign_boss', campaignSheet:'fengshen_bosses', campaignRow:0, campaignScale:1.22 },
       fengshen_wen_zhong: { name:'殷商太师·闻仲', nameEn:'Grand Preceptor Wen Zhong', isBoss:true, maxHp:14600, speed:182, radius:58, behavior:'campaign_boss', campaignSheet:'fengshen_bosses', campaignRow:1, campaignScale:1.26 },
       fengshen_yunxiao: { name:'三霄之首·云霄娘娘', nameEn:'Lady Yunxiao · First of the Three Xiaos', isBoss:true, maxHp:17800, speed:190, radius:58, behavior:'campaign_boss', campaignSheet:'fengshen_bosses', campaignRow:2, campaignScale:1.27 },
@@ -7782,6 +8240,35 @@
     const NG_PLUS_ENEMY_HP_MULTIPLIER = 7;
     const NG_PLUS_ENEMY_DAMAGE_MULTIPLIER = 3;
 
+    function standardJourney() {
+      return gameState.campaignRoute === 'journey' && !gameState.isNewGamePlus;
+    }
+
+    // The second roster starts on a smaller HP scale. Preserve relative
+    // toughness within each arc, with one continuous encounter budget.
+    function journeyBossHealth(type, base, ch) {
+      const reference = ch <= 65 ? 1700 + 245 * ch : 7000 + 100 * (ch - 66);
+      const toughness = Math.sqrt(base / reference);
+      const budget = 2050 + 245 * ch + 5 * ch * ch;
+      // The trial ends at half health. The kings share a single encounter.
+      const share = type === 'campaign_buddha' ? 1.6 : type.startsWith('campaign_rhino_') ? .59 :
+        type === 'campaign_dragon_king' ? .90 : 1;
+      return 2 * Math.round(budget * toughness * share / 2);
+    }
+
+    // Above ten unmitigated projectile hits, extra hearts still extend
+    // survival but late volleys remain relevant. Small health pools keep
+    // the authored damage, including the protection at the player boundary.
+    function journeyVolleyDamage(base, maxHp) {
+      if (!standardJourney() || gameState.chamberIndex < 33) return base;
+      return base + .05 * Math.max(0, maxHp - 10 * base);
+    }
+
+    function journeyWaveLimit(index) {
+      // The temple introduces bows and heavy slams together.
+      return index >= 6 && index < 12 ? 10 : 12 + Math.floor(index / 12);
+    }
+
     class Enemy {
       constructor(typeKey, x, y, isAlly = false) {
         this.typeKey = typeKey;
@@ -7801,6 +8288,16 @@
         const hpScale = 1 + earlyJourneyProgress * 0.035 + Math.min(0.875, lateJourneyProgress * 0.025);
         this.strengthMultiplier = this.isBoss ? BOSS_STRENGTH_MULTIPLIER : 1;
         this.maxHp = def.maxHp * hpScale * this.strengthMultiplier * (gameState.isNewGamePlus ? NG_PLUS_ENEMY_HP_MULTIPLIER : 1);
+        if (standardJourney() && !isAlly) {
+          const ch = gameState.chamberIndex;
+          if (this.isBoss && typeKey.startsWith('campaign_')) {
+            this.maxHp = journeyBossHealth(typeKey, def.maxHp, ch);
+            this.strengthMultiplier = (.85 + .012 * ch) * (typeKey.startsWith('campaign_rhino_') ? .72 :
+              typeKey === 'campaign_dragon_king' ? .82 : 1);
+          } else if (!this.isBoss && def.behavior?.startsWith('mini_boss_')) {
+            this.maxHp = Math.min(def.maxHp, 260 + 17 * ch) * hpScale;
+          }
+        }
         this.hp = this.maxHp;
         this.speed = def.speed * (gameState.isNewGamePlus ? 1.08 : 1);
         this.radius = def.radius;
@@ -7876,6 +8373,12 @@
       }
 
       applyFreeze(duration) {
+        // A high-rank frost boon used to stop a boss indefinitely.
+        if (standardJourney() && this.isBoss) {
+          if (this.freezeResist > 0) return;
+          this.freezeResist = 4;
+          duration = Math.min(.55, duration);
+        }
         this.freezeTimer = duration;
       }
 
@@ -7884,14 +8387,15 @@
         this.slowTimer = duration;
       }
 
-      takeDamage(amount, isCrit = false, forceKnockdown = false) {
+      takeDamage(amount, isCrit = false, forceKnockdown = false, staffSkill = false) {
         if (this.isDying || this.isSubdued) return;
         if (this.isAlly) return;
+        amount = staffArts.modifyDamage(this, amount);
 
         if (player?.castActive?.boonId === 'erlang_ring') {
           const insideEye = Math.hypot(this.x - player.castActive.x, this.y - player.castActive.y) <= player.castActive.radius + this.radius;
           if (insideEye) {
-            const rank = player.boons.cast?.level || 1;
+            const rank = combatRank(player.boons.cast?.level);
             amount *= 1.40 + 0.08 * Math.max(0, rank - 1);
             if (Math.random() < 0.22) fxList.push(new AnimatedLightningStrike(this.x, this.y));
           }
@@ -7906,7 +8410,15 @@
           }
         }
 
+        // Large-hit resistance only bends the upper end of the damage
+        // curve. Each additional rank still increases damage. Include the
+        // trial's half-health endpoint when measuring a single blow.
+        if (standardJourney() && (this.isBoss || this.elite)) {
+          const threshold = this.maxHp * (this.elite ? .12 : this.isBuddhaBoss ? .006 : .012);
+          if (amount > threshold) amount = threshold * (1 + Math.log(amount / threshold));
+        }
         this.hp -= amount;
+        if (this.isBoss) staffArts.bossHit(this);
         if (this.hp <= 0 && !this.isBoss && !this.formKillCredited) {
           this.formKillCredited = true;
           player.onFormEnemyDefeated(this);
@@ -7955,6 +8467,7 @@
           this.alive = false;
           gameState.enemiesKilled++;
           guardians.defeated(this);
+          staffArts.defeated(this);
           gameState.gold += Math.floor(Math.random() * 10) + (this.isBoss ? 120 : 6);
           gameState.ashes += Math.floor(Math.random() * 5) + (this.isBoss ? 60 : 3);
           scheduleMetaProgressSave();
@@ -7963,14 +8476,16 @@
             sound.playGong();
             createScreenShake(14);
           } else {
-            sound.playGong();
+            sound.cue('fall',{pan:(this.x-player.x)/540});
           }
 
           fxList.push(new DeathSoulFX(this.x, this.y, this.typeKey, this.radius));
           updateHUD();
-        } else if (!this.isBoss && (forceKnockdown || isCrit || amount >= 45 || Math.random() < 0.35)) {
+        } else if (!staffSkill && !this.isBoss && (forceKnockdown || isCrit || amount >= 45 || Math.random() < 0.35)) {
           // KNOCKDOWN ANIMATION
           this.isKnockedDown = true;
+          this.isAttacking = false;
+          this.attackDuration = 0;
           if (this.intent) JourneyBeasts.reset(this);
           this.knockdownTimer = 0.85 + Math.random() * 0.35;
           this.knockdownMaxDuration = this.knockdownTimer;
@@ -7984,6 +8499,7 @@
         if (!attack) return;
         this.pendingBossAttack = null;
         const angle = attack.angle;
+        if (!attack.type.startsWith('campaign_')) sound.cue('bolt',{pan:(this.x-player.x)/560});
         if (attack.type === 'campaign_ranged') {
           const count = attack.profile.projectiles;
           const spread = count <= 3 ? 0.17 : 0.12;
@@ -8004,7 +8520,7 @@
             projectiles.push(new BossSkillProjectile(
               this.x, this.y - 12,
               Math.cos(ang) * speed, Math.sin(ang) * speed,
-              attack.profile.rangedDamage * this.strengthMultiplier, attack.profile.color
+              journeyVolleyDamage(attack.profile.rangedDamage * this.strengthMultiplier, player.maxHp), attack.profile.color
             ));
           }
           fxList.push(new BossSkillAnimatedFX(this.x, this.y - 12, 0, 0.30, 92, attack.profile.color, false, 3, 4));
@@ -8013,11 +8529,12 @@
           const visibleHitRadius = attack.profile.aoeRadius * 0.72;
           fxList.push(new RadialSparksFX(this.x, this.y, 10, attack.profile.color, 58));
           if (Math.hypot(player.x - this.x, player.y - this.y) <= visibleHitRadius + player.radius) {
-            player.takeDamage(attack.profile.aoeDamage * this.strengthMultiplier);
+            player.takeDamage(attack.profile.aoeDamage * this.strengthMultiplier + (standardJourney() ? .045 * player.maxHp : 0));
           }
           createScreenShake(7);
           sound.playStaffSmash(true);
         } else if (attack.type === 'campaign_mobility') {
+          sound.cue(attack.profile.mobility==='leap'?'smash':'burst',{level:.8,pan:(attack.targetX-player.x)/560});
           this.x = attack.targetX;
           this.y = attack.targetY;
           this.mobilityLift = 0;
@@ -8061,6 +8578,7 @@
 
       update(dt) {
         this.animClock += dt;
+        if (this.freezeResist > 0) this.freezeResist = Math.max(0, this.freezeResist - dt);
         if (this.meleeContactHoldTimer > 0) {
           this.meleeContactHoldTimer = Math.max(0, this.meleeContactHoldTimer - dt);
           return;
@@ -8074,6 +8592,19 @@
         if (this.isSubdued) return;
 
         if (!this.alive) return;
+        if (this.burnTimer > 0) {
+          this.hp -= this.burnDmg * Math.min(dt, this.burnTimer);
+          this.burnTimer = Math.max(0, this.burnTimer - dt);
+          if (this.isBoss) staffArts.bossHit(this);
+          if (this.hp <= 0 || (this.isBuddhaBoss && this.hp <= this.maxHp * (this.typeKey === 'campaign_buddha' ? .5 : .08))) {
+            this.takeDamage(1);
+            return;
+          }
+        }
+        if (staffArts.controlled(this, dt)) {
+          this.hurtTimer = Math.max(0, this.hurtTimer-dt);
+          return;
+        }
 
         if (this.hurtTimer > 0) this.hurtTimer = Math.max(0, this.hurtTimer - dt);
         if (this.judgmentMarkTimer > 0) this.judgmentMarkTimer = Math.max(0, this.judgmentMarkTimer - dt);
@@ -8087,6 +8618,14 @@
           }
           this.x += (this.knockbackX * 0.8) * dt;
           this.y += (this.knockbackY * 0.8) * dt;
+          this.clampBoundary();
+          return;
+        }
+
+        if (this.freezeTimer > 0) {
+          this.freezeTimer -= dt;
+          this.x += this.knockbackX * dt;
+          this.y += this.knockbackY * dt;
           this.clampBoundary();
           return;
         }
@@ -8117,20 +8656,6 @@
               }
             }
           }
-        }
-
-        if (this.burnTimer > 0) {
-          this.burnTimer -= dt;
-          this.hp -= (this.burnDmg * dt);
-          if (this.hp <= 0) this.takeDamage(1);
-        }
-
-        if (this.freezeTimer > 0) {
-          this.freezeTimer -= dt;
-          this.x += this.knockbackX * dt;
-          this.y += this.knockbackY * dt;
-          this.clampBoundary();
-          return;
         }
 
         let speedMod = 1.0;
@@ -8206,12 +8731,15 @@
         this.attackTimer += dt;
 
         if (JourneyBeasts.isBeast(this)) {
+          const winding = this.intent?.windup;
           JourneyBeasts.advance(this, target, dt, speedMod, (fox, angle) => {
             const shot = new Projectile(fox.x, fox.y, Math.cos(angle)*315, Math.sin(angle)*315, 11, '#eb87ff');
+            sound.cue('bolt',{pan:(fox.x-player.x)/540,pitch:1.21});
             shot.foxfire = true;
             shot.life = 2.5;
             projectiles.push(shot);
           });
+          if (winding > 0 && this.intent?.windup === 0) sound.cue('roar',{pitch:.78,pan:(this.x-player.x)/540});
         } else if (this.isBuddhaBoss) {
           if (this.telegraphZone) {
             this.telegraphZone.timer -= dt;
@@ -8424,9 +8952,16 @@
             }
 
             if (this.attackCooldown <= 0) {
-              const action = ['mobility', 'ranged', 'aoe'][this.campaignActionIndex % 3];
+              // Below half, lean into the boss's signature move.
+              const sequence = !standardJourney() || this.hp > this.maxHp / 2
+                ? ['mobility', 'ranged', 'aoe']
+                : profile.mobility === 'leap' ? ['mobility','aoe','ranged','aoe']
+                : profile.mobility === 'teleport' ? ['mobility','ranged','mobility','aoe']
+                : ['ranged','mobility','ranged','aoe'];
+              const action = sequence[this.campaignActionIndex % sequence.length];
               this.campaignActionIndex++;
               this.campaignAction = action;
+              if(action==='aoe') sound.cue('warning',{pitch:this.typeKey==='campaign_bull_king'?.74:1,pan:(this.x-player.x)/560});
               this.state = action;
               this.isAttacking = true;
               this.attackAngle = angleToTarget;
@@ -8434,7 +8969,10 @@
               const duration = action === 'mobility' ? 0.78 : (action === 'ranged' ? 0.88 : 1.18);
               this.attackDuration = duration;
               this.attackMaxDuration = duration;
-              this.attackCooldown = (action === 'aoe' ? 1.55 : 1.12) * (gameState.isNewGamePlus ? 0.90 : 1);
+              this.attackCooldown = standardJourney()
+                ? duration + (action === 'aoe' ? 1.05 : .72) + (this.typeKey.startsWith('campaign_rhino_') ? .38 : 0)
+                    + (this.typeKey === 'campaign_dragon_king' || this.typeKey === 'campaign_nine_headed_beast' ? .26 : 0)
+                : (action === 'aoe' ? 1.55 : 1.12) * (gameState.isNewGamePlus ? 0.90 : 1);
 
               if (action === 'mobility') {
                 const side = this.campaignActionIndex % 2 === 0 ? 1 : -1;
@@ -8470,7 +9008,8 @@
             const roll = Math.random();
 
             if (roll < 0.5) {
-              sound.playLightning();
+              // The bolt belongs to resolveBossAttack, after the windup.
+              sound.cue('warning',{pitch:1.3,pan:(this.x-player.x)/560});
               this.state = 'thrust';
               this.pendingBossAttack = { type: 'erlang_thrust', angle: angleToTarget, contactAt: 0.52 };
             } else {
@@ -8549,16 +9088,15 @@
 
           if (this.attackCooldown <= 0 && !this.isAttacking) {
             this.isAttacking = true;
-            this.attackDuration = 0.5;
-            this.attackMaxDuration = 0.5;
-            this.attackCooldown = 1.7 + Math.random() * 0.5;
+            this.attackDuration = this.attackMaxDuration = standardJourney() ? .84 : .5;
+            this.attackCooldown = (standardJourney() ? 2.25 : 1.7) + Math.random() * 0.5;
             this.attackAngle = angleToTarget;
             this.shotFired = false;
           }
 
           if (this.isAttacking && !this.shotFired && this.attackDuration <= 0.22) {
             this.shotFired = true;
-            sound.playBowShoot();
+            sound.cue('bow',{pan:(this.x-player.x)/560});
             projectiles.push(new Projectile(this.x, this.y, Math.cos(this.attackAngle) * 360, Math.sin(this.attackAngle) * 360, 24, '#facc15', true));
             fxList.push(new RadialSparksFX(this.x, this.y, 8, '#facc15', 35));
           }
@@ -8577,9 +9115,9 @@
 
           if (this.attackCooldown <= 0 && !this.isAttacking) {
             this.isAttacking = true;
-            this.attackDuration = 0.45;
-            this.attackMaxDuration = 0.45;
-            this.attackCooldown = 1.5 + Math.random() * 0.4;
+            const palaceGuard = standardJourney() && gameState.chamberIndex === 18;
+            this.attackDuration = this.attackMaxDuration = palaceGuard ? .85 : .45;
+            this.attackCooldown = (palaceGuard ? 2.45 : 1.5) + Math.random() * .4;
             this.attackAngle = angleToTarget;
             this.shotFired = false;
           }
@@ -8633,8 +9171,7 @@
 
           if (distToTarget <= reach + target.radius + 20 && this.attackCooldown <= 0 && !this.isAttacking) {
             this.isAttacking = true;
-            this.attackDuration = 0.5;
-            this.attackMaxDuration = 0.5;
+            this.attackDuration = this.attackMaxDuration = standardJourney() ? .86 : .5;
             this.attackCooldown = 1.6 + Math.random() * 0.4;
             this.attackAngle = angleToTarget;
             this.shotFired = false;
@@ -8647,7 +9184,7 @@
             fxList.push(new GroundFissureFX(this.x + Math.cos(this.attackAngle) * 60, this.y + Math.sin(this.attackAngle) * 60, this.attackAngle, 140, '#f97316'));
             fxList.push(new Shockwave(this.x + Math.cos(this.attackAngle) * 60, this.y + Math.sin(this.attackAngle) * 60, 110, '#f97316'));
             if (distToTarget <= 120) {
-              target.takeDamage(42);
+              target.takeDamage(standardJourney() ? Math.min(42, 22 + gameState.chamberIndex) : 42);
             }
           }
         } else if (this.behavior === 'mini_boss_commander') {
@@ -8663,8 +9200,7 @@
 
           if (distToTarget <= reach + target.radius + 25 && this.attackCooldown <= 0 && !this.isAttacking) {
             this.isAttacking = true;
-            this.attackDuration = 0.45;
-            this.attackMaxDuration = 0.45;
+            this.attackDuration = this.attackMaxDuration = standardJourney() ? .78 : .45;
             this.attackCooldown = 1.5 + Math.random() * 0.4;
             this.attackAngle = angleToTarget;
             this.shotFired = false;
@@ -8672,7 +9208,7 @@
 
           if (this.isAttacking && !this.shotFired && this.attackDuration <= 0.2) {
             this.shotFired = true;
-            sound.playStaffSwing(2, true);
+            sound.cue('enemy',{pitch:.72,pan:(this.x-player.x)/500});
             createScreenShake(10);
             fxList.push(new ElementalSlashFX(this.x, this.y, this.attackAngle, 'golden', 190));
             if (distToTarget <= 125) {
@@ -8708,14 +9244,14 @@
           if (this.isAttacking && !this.shotFired && this.attackDuration <= 0.16) {
             this.shotFired = true;
             if (this.typeKey === 'tianbing') {
-              sound.playStaffSwing(0, false);
+              sound.cue('enemy',{pan:(this.x-player.x)/500});
               fxList.push(new EnemySpearThrustFX(this.x, this.y, this.attackAngle, 85, '#facc15'));
               if (distToTarget <= reach + target.radius + 22) {
                 target.takeDamage(18);
                 fxList.push(new RadialSparksFX(target.x, target.y, 10, '#facc15', 40));
               }
             } else {
-              sound.playStaffSwing(0, false);
+              sound.cue('enemy',{pan:(this.x-player.x)/500});
               fxList.push(new EnemyClawSwipeFX(this.x, this.y, this.attackAngle, 65, '#ef4444'));
               if (distToTarget <= reach + target.radius + 22) target.takeDamage(15);
             }
@@ -9530,7 +10066,7 @@
             this.owner.onRuyiCatch(this);
           }
           this.alive = false;
-          sound.playJadeChime();
+          sound.cue('catch');
           fxList.push(new RadialSparksFX(this.owner.x, this.owner.y, 5, '#fde68a', 24));
         }
       }
@@ -10639,7 +11175,7 @@
             this.targetEnemy.knockbackX += Math.cos(ang) * 90;
             this.targetEnemy.knockbackY += Math.sin(ang) * 90;
             fxList.push(new SlashSparksFX(this.targetEnemy.x, this.targetEnemy.y, ang, getAlignmentPath() === 'neutral' ? '#facc15' : getAlignmentPalette().primary));
-            sound.playStaffSwing(0, false);
+            sound.cue('enemy',{pan:(this.x-player.x)/500});
           }
         }
       }
@@ -10844,12 +11380,15 @@
       endDialoguePause(false);
       if (completedCutsceneChapter === 32) {
         const buddha = enemies.find(enemy => enemy.typeKey === 'campaign_buddha' && enemy.isSubdued);
-        gameState.bossOutcomeContinuation = () => {
+        const enterPilgrimage = () => {
+          gameState.bossOutcomeContinuation = null;
           gameState.chamberCleared = true;
           startChamber(33);
         };
-        if (buddha) openBossOutcomeChoice([buddha]);
-        else gameState.bossOutcomeContinuation();
+        if (buddha) {
+          gameState.bossOutcomeContinuation = enterPilgrimage;
+          openBossOutcomeChoice([buddha]);
+        } else enterPilgrimage();
       } else {
         // The old endless-mode build jumped to chamber 151 here. In the unified
         // 100-chapter campaign that corrupts progression and makes the next gate
@@ -11804,7 +12343,7 @@
 
     function jqBank() {
       const b = window.JourneyBank;
-      return (b && Array.isArray(b.questions)) ? b.questions : [];
+      return (b?.state === 'ready' && Array.isArray(b.questions)) ? b.questions : [];
     }
 
     function jqBankState() {
@@ -11930,6 +12469,12 @@
       .qz-btn.ghost { background: transparent; color: #cbd5e1; border-color: #4b5563; }
       .qz-btn:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
       .qz-summary { text-align: center; display: flex; flex-direction: column; gap: 12px; }
+      .scroll-choices {display:grid;grid-template-columns:repeat(auto-fit,minmax(134px,1fr));gap:8px}
+      .scroll-choice {cursor:pointer;text-align:left;font-size:13px;line-height:1.4;background:#11192b;color:#d3e2f4;border:1px solid #685c55;border-radius:8px;padding:12px}
+      .scroll-choice:focus-visible { outline: 3px solid white; outline-offset: 2px; }
+      .scroll-choice strong {display:block;margin-bottom:6px;color:#ffc967;font-size:15px}
+      .scroll-choice[aria-pressed=true] {border-color:#ffdc83;background:linear-gradient(140deg,#543612,#27182a);box-shadow:0 0 14px #ffb64836}
+      .scroll-choice[aria-pressed=true] strong:before {content:'✓ '}
       .qz-score { font-size: 40px; font-weight: 900; color: #facc15; }
       .qz-gain { font-size: 16px; line-height: 1.8; color: #6ee7b7; }
       .qz-note { font-size: 13px; line-height: 1.7; color: #94a3b8; }
@@ -11950,6 +12495,7 @@
       jqShadow.appendChild(style);
       const root = document.createElement('div');
       root.className = 'qz';
+      root.lang = gameState.language === 'en' ? 'en' : 'zh';
       jqShadow.appendChild(root);
       return jqShadow;
     }
@@ -12008,11 +12554,12 @@
     // rather than quietly asking its own instead. Skipping is always there:
     // a locked gate would be a game a signed-out student cannot finish.
     function jqBegin(gate) {
+      if (!jqSession || jqSession.gate !== gate) return;
       const bank = window.JourneyBank;
       if (bank && bank.state === 'signedout' && !jqSignInRefused) { jqRenderSignIn(gate); return; }
       const questions = jqDraw(JQ_PER_GATE);
       if (!questions.length) { jqCloseCard(); jqGrantGate(gate, 0); return; }
-      jqSession = { gate, questions, index: 0, results: [], healed: 0 };
+      jqSession = { gate, questions, index: 0, results: [], healed: 0, owner:bank?.user?.uid };
       jqRenderQuestion();
     }
 
@@ -12043,16 +12590,17 @@
       const go = jqEl('button', 'qz-btn', uiText('登录', 'Sign in'));
       go.type = 'button';
       go.onclick = async () => {
+        const pending = jqSession;
         go.disabled = true;
         jqSetText(go, uiText('登录中…', 'Signing in…'));
         try {
           await window.JourneyBank.signIn();
-          jqRenderWaiting();
-          await window.JourneyBank.ready;
-          // A sign-in that happened HERE has no bank behind it yet — the
-          // listener fires a fresh read, so wait on that one too.
-          if (window.JourneyBank.state !== 'ready') await window.JourneyBank.reload();
+          // The learner may have continued with practice while signing in.
+          if (jqSession !== pending) return;
+          jqWaitForBank(gate);
+          return;
         } catch (e) {
+          if (jqSession !== pending) return;
           console.warn('[journey] sign-in refused:', e);
           jqSignInRefused = true;
         }
@@ -12064,19 +12612,26 @@
       foot.appendChild(go);
       foot.appendChild(skip);
       root.appendChild(foot);
-      window.setTimeout(() => go.focus(), 0);
+      go.focus();
     }
 
     function jqBindKeys() {
       if (jqKeyHandler) return;
       jqKeyHandler = e => {
-        if (!jqSession) return;
+        if (!jqSession || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+        if (e.repeat && /^(Enter| |[1-9])$/.test(e.key)) {
+          e.preventDefault(); e.stopPropagation(); return;
+        }
         const root = jqShadow && jqShadow.querySelector('.qz');
         if (!root) return;
         if (/^[1-9]$/.test(e.key)) {
-          const btn = root.querySelectorAll('.qz-opt')[Number(e.key) - 1];
+          const btn = root.querySelectorAll('.qz-opt, .scroll-choice')[Number(e.key) - 1];
           if (btn && !btn.disabled) { e.preventDefault(); e.stopPropagation(); btn.click(); }
         } else if (e.key === 'Enter' || e.key === ' ') {
+          // Space and Enter activate the focused card, including the
+          // signed-out practice option. Claiming is a separate action.
+          const active = jqShadow.activeElement;
+          if (active?.matches('button:not(:disabled)')) return;
           const next = root.querySelector('.qz-btn:not(.ghost)');
           if (next) { e.preventDefault(); e.stopPropagation(); next.click(); }
         }
@@ -12094,6 +12649,7 @@
     function jqRenderQuestion() {
       const s = jqSession;
       const root = jqShadow.querySelector('.qz');
+      root.lang = gameState.language === 'en' ? 'en' : 'zh';
       root.innerHTML = '';
       const q = s.questions[s.index];
 
@@ -12118,6 +12674,7 @@
       root.appendChild(dots);
 
       const card = jqEl('div', 'qz-card');
+      card.lang = 'zh';
       const meta = jqEl('div', 'qz-meta');
       meta.appendChild(jqEl('span', 'qz-chip', jqSourceTag(q)));
       if (q.topic) meta.appendChild(jqEl('span', 'qz-chip', q.topic));
@@ -12131,14 +12688,18 @@
         stemEl.innerHTML = q.stemHtml || jqEscape(q.stem);
         card.appendChild(stemEl);
       }
-      // A question whose figure is the question is no use without the figure.
-      // It is capped in height and takes itself off the card if it will not
-      // load, rather than leaving a hole where the diagram should be.
+      // A teacher's description must survive both the bank draw and image failure.
       if (q.picture) {
         const img = document.createElement('img');
         img.className = 'qz-pic';
-        img.alt = '';
-        img.onerror = () => img.remove();
+        img.alt = q.pictureAlt || uiText('本题附图没有文字说明，请向老师索取图示说明。',
+          'The question includes a diagram with no description. Ask the teacher for a description.');
+        if (!q.pictureAlt) img.lang = root.lang;
+        img.onerror = () => {
+          const note = jqEl('p', 'qz-figure-note', img.alt);
+          note.lang = img.lang || card.lang;
+          img.replaceWith(note);
+        };
         img.src = q.picture;
         card.appendChild(img);
       }
@@ -12153,12 +12714,14 @@
         opts.appendChild(btn);
       });
       card.appendChild(opts);
-      card.appendChild(jqEl('div', 'qz-verdict'));
+      const feedback = jqEl('div', 'qz-verdict');
+      feedback.lang = root.lang;
+      feedback.setAttribute('role','status');
+      card.appendChild(feedback);
       root.appendChild(card);
       root.appendChild(jqEl('div', 'qz-foot'));
 
-      const first = opts.querySelector('.qz-opt');
-      if (first) window.setTimeout(() => first.focus(), 0);
+      opts.querySelector('.qz-opt')?.focus();
     }
 
     function jqAnswer(optId) {
@@ -12196,7 +12759,9 @@
           `❌ Not this time · the answer is “${right ? right.text : ''}”`));
       }
 
-      try { window.JourneyBank && window.JourneyBank.logAttempt(q, correct); } catch (_) {}
+      if (q.fromBank && s.owner && s.owner === window.JourneyBank?.user?.uid) {
+        try { window.JourneyBank.logAttempt(q, correct); } catch (_) {}
+      }
 
       const foot = root.querySelector('.qz-foot');
       foot.innerHTML = '';
@@ -12210,7 +12775,7 @@
         else { s.index++; jqRenderQuestion(); }
       };
       foot.appendChild(next);
-      window.setTimeout(() => next.focus(), 0);
+      next.focus();
     }
 
     // Health back, at once, for the answer just given. Capped at the run's own
@@ -12240,6 +12805,7 @@
     function jqPublishRound(s) {
       if (!s || s._published) return;
       s._published = true;
+      if ('owner' in s && s.owner !== window.JourneyBank?.user?.uid) return;
       let answered = 0, correct = 0;
       s.questions.forEach((q, i) => {
         if (!q.fromBank || s.results[i] === undefined) return;
@@ -12284,17 +12850,21 @@
       }
       root.appendChild(box);
 
+      const learnScroll = staffArts.offer(root,score);
       const foot = jqEl('div', 'qz-foot');
       const go = jqEl('button', 'qz-btn', uiText('领受赏赐 · 继续西行', 'Claim the reward'));
       go.type = 'button';
       go.onclick = () => {
+        if (jqSession !== s) return;
+        learnScroll?.();
         const gate = s.gate;
         jqCloseCard();
         jqGrantGate(gate, score);
       };
       foot.appendChild(go);
       root.appendChild(foot);
-      window.setTimeout(() => go.focus(), 0);
+      // Focus now, before another Tab press can be overtaken by a timer.
+      (root.querySelector('.scroll-choice[aria-pressed=true]') || go).focus();
     }
 
     // What the tier is actually worth at THIS gate, said before it is taken —
@@ -12418,6 +12988,11 @@
     let exitGates = [];
 
     function setupExitGates() {
+      // A won room is safe while players read the gate choices. Dismiss
+      // surviving adds without crediting kills, drops or any extra rewards.
+      combatActions.length = 0;
+      projectiles = [];
+      if (gameState.isBossChamber) enemies = enemies.filter(e => e.isAlly);
       exitGates = [];
       const godKeys = Object.keys(GODS);
       const hasAnyGodBoon = !!(player.boons.weapon || player.boons.attack || player.boons.special || player.boons.cast || player.boons.dash || player.boons.hex || (player.boons.passives && player.boons.passives.length > 0));
@@ -12495,6 +13070,8 @@
           x: gateX,
           y: gateY,
           radius: 56,
+          // A gate materializing on the last kill is not a choice.
+          waitForExit: Math.hypot(player.x - gateX, player.y - gateY) <= 56 + player.radius,
           rewardType: gateOptions[i].rewardType,
           godKey: gateOptions[i].godKey,
           label: gateOptions[i].label
@@ -12635,10 +13212,23 @@
         }
         rand -= p.weight;
       }
+      if (standardJourney() && gameState.chamberType === 'normal') {
+        const slot = gameState.chamberSpawned % 12;
+        const rotation = gameState.chamberIndex === 1 ? 0 : (gameState.chamberIndex + Math.floor(gameState.chamberSpawned / 12)) % 3;
+        const special = [3, 8, 11].indexOf(slot);
+        if (special >= 0) selectedType = ['mountain_archer', 'jade_weaver', 'shrine_keeper'][(special + rotation) % 3];
+      }
       selectedType = JourneyBeasts.encounter(gameState, gameState.chamberSpawned, enemies) || selectedType;
       const safeSpawn = getSafeEnemySpawnPosition(spawnX, spawnY, minDistance);
       fxList.push(new PortalSummonFX(safeSpawn.x, safeSpawn.y, selectedType.includes('tian') ? '#facc15' : '#c084fc'));
       const enemy = new Enemy(selectedType, safeSpawn.x, safeSpawn.y);
+      if (standardJourney() && selectedType === 'campaign_disciple') {
+        // Keep at most three simultaneous bows. The other pupils close
+        // to melee and their 3D rig carries the corresponding weapon.
+        const bows = enemies.filter(e => e.alive && e.behavior === 'ranged_archer').length;
+        if (bows >= 3 || gameState.chamberSpawned % 2) enemy.behavior = 'swarmer';
+      }
+      staffArts.spawn(enemy);
       enemies.push(enemy);
       return enemy;
     }
@@ -12650,6 +13240,11 @@
       if (index > 1) saveMetaProgress();
       gameState.chamberIndex = index;
       guardians.reset();
+      staffArts.chamber();
+      combatActions.length = 0;
+      player.castActive = null;
+      player.bufferedThrust = 0;
+      player.extensionCooldown = 0;
       player.bufferedDash = 0;
       journeyCombat.reset();
       gameState.chamberCleared = false;
@@ -12727,6 +13322,10 @@
           const requestedBossY = centeredBuddha ? 80 : Math.sin(spreadAngle) * 430;
           const bossSpawn = getSafeEnemySpawnPosition(requestedBossX, requestedBossY, SAFE_BOSS_SPAWN_DISTANCE);
           const boss = new Enemy(type, bossSpawn.x, bossSpawn.y);
+          if (standardJourney() && bossTypes.length > 1) {
+            boss.campaignActionIndex = bossIndex;
+            boss.attackCooldown = 1 + bossIndex * .84;
+          }
           enemies.push(boss);
           return boss;
         });
@@ -12751,7 +13350,7 @@
         gameState.waveSpawnTimer = 0;
 
         // A small, distant vanguard gives first-time players room to read telegraphs.
-        const initialCount = Math.min((4 + Math.floor(index / 25)) * NORMAL_ENEMY_WAVE_MULTIPLIER, totalQuota);
+        const initialCount = standardJourney() ? journeyWaveLimit(index) : Math.min((4 + Math.floor(index / 25)) * NORMAL_ENEMY_WAVE_MULTIPLIER, totalQuota);
         const pool = getAvailableEnemyPool(index);
         for (let i = 0; i < initialCount; i++) {
           const ang = (i / initialCount) * Math.PI * 2 + (Math.random() * 0.4);
@@ -12771,23 +13370,32 @@
     }
 
     function updateChamberSpawner(dt) {
-      if (gameState.chamberCleared || gameState.isPaused) return;
+      if (gameState.chamberCleared || isGameplayPaused() || gameState.chamberSpawned >= gameState.chamberTotalQuota) return;
 
       gameState.waveSpawnTimer = (gameState.waveSpawnTimer || 0) + dt;
       const interval = gameState.isBossChamber ? 4.5 : Math.max(2.4, 3.4 - gameState.chamberIndex * 0.004);
 
-      if (gameState.waveSpawnTimer >= interval) {
+      const clearedEarly = standardJourney() && !gameState.isBossChamber && gameState.waveSpawnTimer >= 1.25 &&
+        !enemies.some(e => !e.isAlly && e.alive);
+      if (gameState.waveSpawnTimer >= interval || clearedEarly) {
         gameState.waveSpawnTimer = 0;
 
         if (gameState.chamberSpawned < gameState.chamberTotalQuota) {
           const activeLivingCount = enemies.filter(e => !e.isAlly && (e.alive || e.isDying)).length;
-          const maxConcurrent = gameState.isBossChamber
-            ? 6
+          // Both water trials draw from almost entirely ranged pools. Bring
+          // the guards on one at a time so each volley has an escape lane.
+          const waterTrial = standardJourney() && gameState.isBossChamber &&
+            (gameState.chamberIndex === 18 || gameState.chamberIndex === 67);
+          const bossLimit = waterTrial ? (gameState.chamberIndex === 18 ? 2 : 3) : 4;
+          const maxConcurrent = standardJourney()
+            ? gameState.isBossChamber ? bossLimit : journeyWaveLimit(gameState.chamberIndex)
+            : gameState.isBossChamber ? 6
             : Math.min(36, (9 + Math.floor(gameState.chamberIndex / 45)) * NORMAL_ENEMY_WAVE_MULTIPLIER);
 
           if (activeLivingCount < maxConcurrent) {
             const batchSize = Math.min(
-              gameState.isBossChamber ? 2 : 3 * NORMAL_ENEMY_WAVE_MULTIPLIER,
+              maxConcurrent - activeLivingCount,
+              waterTrial ? 1 : gameState.isBossChamber ? 2 : 3 * NORMAL_ENEMY_WAVE_MULTIPLIER,
               gameState.chamberTotalQuota - gameState.chamberSpawned
             );
             const pool = getAvailableEnemyPool(gameState.chamberIndex);
@@ -12807,7 +13415,9 @@
     }
 
     function checkChamberClear() {
-      if (gameState.chamberCleared || gameState.bossOutcomeActive) return;
+      // The Buddha stays subdued through the cutscene. His karma choice,
+      // not the last combat frame, owns progression to chapter 33.
+      if (gameState.chamberCleared || gameState.bossOutcomeActive || buddhaCutsceneActive) return;
       if (gameState.isBossChamber) {
         const mainBossAlive = enemies.some(e => e.isBoss && e.alive && !e.isSubdued);
         if (!mainBossAlive) {
@@ -12820,7 +13430,6 @@
             floatingTexts.push(new FloatingText(player.x, player.y - 70, uiText('定海神珍认主 · 如意金箍棒！', 'The Sea-Calming Treasure chooses its master · Ruyi Jingu Bang!'), '#facc15', 23));
           }
           gameState.chamberCleared = true;
-          sound.playGong();
           window.NanoAssets?.hooks?.audio?.gateClear?.();
           setupExitGates();
         }
@@ -12829,7 +13438,6 @@
           const anyAlive = enemies.some(e => !e.isAlly && (e.alive || e.isDying));
           if (!anyAlive) {
             gameState.chamberCleared = true;
-            sound.playGong();
             window.NanoAssets?.hooks?.audio?.gateClear?.();
             setupExitGates();
           }
@@ -12884,7 +13492,7 @@
         const shownBoon = getLocalizedBoon(boon, godKey);
         const slotKey = getBoonSlotKey(boon.slot);
         const equipped = slotKey ? player.boons[slotKey] : null;
-        const takeoverLevel = equipped ? (equipped.level || 1) + 1 : 1;
+        const takeoverLevel = Math.max(player.boonLevels[boon.id] || 1, equipped ? (equipped.level || 1) + 1 : 1) + jqBonusRanks;
         const takeoverCopy = slotKey === 'attack' && equipped
           ? `<div style="margin-top:10px;color:#fde68a;font-size:13px;line-height:1.45;">${gameState.language === 'en'
             ? `↻ Normal-attack takeover: preserves every Peach rank and advances to Rank ${takeoverLevel}`
@@ -12905,6 +13513,7 @@
             : (gameState.language === 'en' ? 'Accept Divine Boon' : '领受仙法神通')}</div>
         `;
         card.onclick = () => {
+          if (modal.style.display !== 'flex' || !card.isConnected) return;
           applyBoon(boon, godKey);
           // Questions answered right at this gate advance the boon that was
           // just taken. It reads the same rank track the peach raises, so
@@ -13021,6 +13630,7 @@
       player.boons.passives.forEach(b => equipped.push(b));
 
       if (equipped.length === 0) {
+        jqTakeBonusRanks();
         player.increaseRunMaxHp(30, 30);
         gameState.peachesEaten++;
         sound.playPeachBite();
@@ -13051,6 +13661,7 @@
           <div class="boon-action-btn" style="background: linear-gradient(180deg, #e11d48, #9f1239);">${gameState.language === 'en' ? 'Eat Peach · Raise Rank' : '服食蟠桃 · 提升重数'}</div>
         `;
         card.onclick = () => {
+          if (modal.style.display !== 'flex' || !card.isConnected) return;
           // One extra rank per question answered right at the gate that led
           // here. Taken ONCE, so a peach bought in the shop afterwards is a
           // purchase rather than this gate's prize all over again.
@@ -13399,6 +14010,9 @@
       if (checkpointStatus) checkpointStatus.innerText = checkpoint
         ? uiText(`💾 浏览器存档：${checkpoint.route === 'fengshen' ? '二郎封神录' : '西游'}第 ${checkpoint.chapter} 章开头`, `💾 Browser save: ${checkpoint.route === 'fengshen' ? 'Erlang Fengshen Chronicle' : 'Journey'}, Chapter ${checkpoint.chapter}`)
         : uiText('按 [Esc] 可在战斗中打开菜单并保存退出', 'Press [Esc] during play to open the menu and Save & Exit');
+      if (checkpoint && checkpointStatus && scrollProtectionFailed) {
+        checkpointStatus.innerText += uiText(' · 秘卷备份失败，请勿切换至旧版。', ' · Scroll backup failed. Avoid older versions.');
+      }
       document.getElementById('hero-wukong-btn')?.classList.toggle('active', gameState.playableHero === 'wukong');
       erlangButton?.classList.toggle('active', gameState.playableHero === 'erlang');
       updateTitleKarmaPresentation();
@@ -14419,12 +15033,78 @@
     let currentChapterStartCheckpoint = null;
     let awaitingChapterReward = false;
 
+    // The deployed V1 writer rebuilds "run" but round-trips arbitrary numeric
+    // boonLevels, and clears them on every fresh run. Keep the recovery copy
+    // in that same atomic checkpoint. Never look up a run by player or chapter.
+    const scrollPrefix = '@journey/staff/v1/';
+    let scrollProtectionFailed = false;
+
+    function validScrollCopy({seed, ranks}) {
+      return Number.isInteger(seed) && seed >= 0 && seed <= 0xffffffff &&
+        ranks && typeof ranks === 'object' && !Array.isArray(ranks) &&
+        Object.entries(ranks).every(([id,n]) => /^[a-z]{1,32}$/.test(id) &&
+          Number.isInteger(n) && n >= 1 && n <= 3);
+    }
+
+    function unpackScrolls(checkpoint) {
+      const levels = checkpoint.player.boonLevels;
+      if (!levels || typeof levels !== 'object' || Array.isArray(levels)) return;
+      const copy = Object.create(null);
+      const ranks = Object.create(null);
+      for (const key of Object.keys(levels)) {
+        if (!key.startsWith(scrollPrefix)) continue;
+        const field = key.slice(scrollPrefix.length);
+        if (field.startsWith('rank/')) ranks[field.slice(5)] = levels[key];
+        else copy[field] = levels[key];
+        delete levels[key]; // never expose compatibility entries to combat
+      }
+      // An explicit modern save, including an empty build, always wins.
+      if ('staffArts' in checkpoint.run || checkpoint.hero !== 'wukong' ||
+          checkpoint.route !== 'journey' || copy.plus !== Number(!!checkpoint.isNewGamePlus) ||
+          copy.count !== Object.keys(ranks).length) return;
+      const saved = { seed:copy.seed, ranks };
+      if (validScrollCopy(saved)) checkpoint.run.staffArts = saved;
+    }
+
+    function packScrolls(checkpoint) {
+      const saved = checkpoint.run.staffArts;
+      if (checkpoint.hero !== 'wukong' || checkpoint.route !== 'journey' ||
+          !saved || !validScrollCopy(saved)) return false;
+      const levels = checkpoint.player.boonLevels ||= {};
+      if (typeof levels !== 'object' || Array.isArray(levels)) return false;
+      levels[scrollPrefix + 'seed'] = saved.seed;
+      levels[scrollPrefix + 'plus'] = Number(!!checkpoint.isNewGamePlus);
+      levels[scrollPrefix + 'count'] = Object.keys(saved.ranks).length;
+      for (const [id,n] of Object.entries(saved.ranks)) levels[scrollPrefix + 'rank/' + id] = n;
+      return true;
+    }
+
+    // Protect an existing RC1 save on first boot and repair the canonical
+    // field after legacy play. Keep savedAt and all non-scroll progress.
+    function protectStoredScrolls() {
+      const original = safeStorageGetItem(RUN_CHECKPOINT_SAVE_KEY);
+      const checkpoint = loadRunCheckpoint();
+      if (!checkpoint || !packScrolls(checkpoint)) return;
+      const updated = JSON.stringify(checkpoint);
+      if (original === updated) return;
+      try {
+        // Optional migration must not disable storage on a quota error.
+        if (!browserStorageAvailable || window.localStorage.getItem(RUN_CHECKPOINT_SAVE_KEY) !== original) return;
+        window.localStorage.setItem(RUN_CHECKPOINT_SAVE_KEY, updated);
+      } catch (_) {
+        scrollProtectionFailed = true;
+      }
+    }
+
     function loadRunCheckpoint() {
       try {
         const checkpoint = JSON.parse(safeStorageGetItem(RUN_CHECKPOINT_SAVE_KEY) || 'null');
         const chapter = Math.floor(Number(checkpoint?.chapter));
-        if (!checkpoint || checkpoint.version !== 1 || chapter < 1 || chapter > 100 || !checkpoint.player || !checkpoint.run) return null;
+        if (!checkpoint || checkpoint.version !== 1 || !Number.isFinite(chapter) || chapter < 1 || chapter > 100 || !checkpoint.player || !checkpoint.run) return null;
+        if (typeof checkpoint.run !== 'object' || Array.isArray(checkpoint.run) ||
+            typeof checkpoint.player !== 'object' || Array.isArray(checkpoint.player)) return null;
         checkpoint.chapter = chapter;
+        unpackScrolls(checkpoint);
         return checkpoint;
       } catch (_) {
         return null;
@@ -14432,7 +15112,7 @@
     }
 
     function clearRunCheckpoint() {
-      safeStorageRemoveItem(RUN_CHECKPOINT_SAVE_KEY);
+      if (safeStorageRemoveItem(RUN_CHECKPOINT_SAVE_KEY)) scrollProtectionFailed = false;
     }
 
     function checkpointBoon(boon) {
@@ -14454,6 +15134,7 @@
           boonsCount: Math.max(0, Math.floor(gameState.boonsCount || 0)),
           transformationDoctrine: gameState.transformationDoctrine || null,
           ruyiAcquired: !!gameState.ruyiAcquired,
+          staffArts: staffArts.snapshot(),
           buddhaImprisoned: !!gameState.buddhaImprisoned
         },
         player: {
@@ -14485,10 +15166,14 @@
     }
 
     function persistRunCheckpoint(checkpoint) {
-      if (!checkpoint) return false;
+      if (!checkpoint?.run || !checkpoint.player) return false;
       const savedCopy = JSON.parse(JSON.stringify(checkpoint));
       savedCopy.savedAt = new Date().toISOString();
-      return safeStorageSetItem(RUN_CHECKPOINT_SAVE_KEY, JSON.stringify(savedCopy));
+      unpackScrolls(savedCopy);
+      packScrolls(savedCopy);
+      const ok = safeStorageSetItem(RUN_CHECKPOINT_SAVE_KEY, JSON.stringify(savedCopy));
+      if (ok) scrollProtectionFailed = false;
+      return ok;
     }
 
     function restoreCheckpointBoon(savedBoon) {
@@ -14515,6 +15200,11 @@
 
     function restoreRunCheckpoint(checkpoint, showNotice = true) {
       if (!checkpoint || checkpoint.version !== 1) return false;
+      // Also accept a raw V1 import without changing its caller's copy.
+      if (Object.keys(checkpoint.player?.boonLevels || {}).some(key => key.startsWith(scrollPrefix))) {
+        checkpoint = JSON.parse(JSON.stringify(checkpoint));
+        unpackScrolls(checkpoint);
+      }
       sound.init();
       closeAllOverlays();
       document.getElementById('start-screen').style.display = 'none';
@@ -14537,6 +15227,7 @@
       gameState.isPaused = false;
 
       player.resetForRun();
+      staffArts.reset(checkpoint.run.staffArts);
       const savedPlayer = checkpoint.player || {};
       player.boonLevels = sanitizeRankMap(savedPlayer.boonLevels || {});
       player.boons = {
@@ -14576,6 +15267,7 @@
       refreshRestoredBoonInterface();
       if (showNotice) {
         const tutorial = document.getElementById('tutorial-card');
+        delete tutorial.dataset.opening;
         tutorial.innerText = uiText(`已载入存档 · 从第 ${checkpoint.chapter} 章开头重新开始 · [Esc] 菜单`, `Save loaded · restarting at the beginning of Chapter ${checkpoint.chapter} · [Esc] Menu`);
         tutorial.style.display = 'block';
         window.clearTimeout(startJourney.tutorialTimer);
@@ -14620,6 +15312,8 @@
     }
 
     function resetRunStats() {
+      jqBonusRanks = 0;
+      jqSignInRefused = false;
       gameState.gold = 0;
       gameState.peachesEaten = 0;
       gameState.enemiesKilled = 0;
@@ -14667,14 +15361,14 @@
         player.hasRuyiStaff = false;
         player.invulnTimer = Math.max(player.invulnTimer, 10.5);
       }
+      gameState.mouse.x=viewWidth/2; gameState.mouse.y=viewHeight/2+160;
       startChamber(gameState.runStartChapter);
       const tutorial = document.getElementById('tutorial-card');
-      tutorial.innerText = matchMedia('(pointer:coarse), (max-width:900px)').matches
-        ? uiText('按住攻击，松开摇杆自动瞄准。收集三枚灵印强化近战。','Hold Attack and release the stick to auto-aim. Gather 3 seals for a stronger strike.')
-        : uiText('按住左键攻击 · 收集三枚灵印或在命中瞬间按空格闪避，强化下一击','Hold left click to attack. Collect 3 seals or press Space at impact to empower your next hit.');
+      tutorial.dataset.opening = 'true';
+      tutorial.innerText = openingHint();
       tutorial.style.display = 'block';
       window.clearTimeout(startJourney.tutorialTimer);
-      startJourney.tutorialTimer = window.setTimeout(() => { tutorial.style.display = 'none'; }, 8500);
+      startJourney.tutorialTimer = window.setTimeout(() => { tutorial.style.display = 'none'; delete tutorial.dataset.opening; }, 8500);
       canvas.focus?.();
     }
 
@@ -14798,6 +15492,7 @@
     function returnToTitle() {
       closeAllOverlays();
       gameState.hasStarted = false;
+      staffArts.hud();
       gameState.isPaused = true;
       gameState.dialogueActive = false;
       gameState.rewardSelectionActive = false;
@@ -14809,6 +15504,7 @@
       fxList = [];
       monkeyClones = [];
       document.getElementById('tutorial-card').style.display = 'none';
+      delete document.getElementById('tutorial-card').dataset.opening;
       document.getElementById('start-screen').style.display = 'flex';
       refreshTitleUnlocks();
       updateHeroInterface();
@@ -14819,7 +15515,15 @@
       if (typeof journeyCombatReady !== 'undefined' && journeyCombatReady) {
         journeyCombat.hud();
         guardians.hud();
+        staffArts.hud();
       }
+      extendButton.hidden = !gameState.hasStarted || gameState.playableHero !== 'wukong' || player.isTransformed;
+      extendButton.disabled = player.extensionCooldown > 0;
+      const readyIn = player.extensionCooldown > 0 ? Math.ceil(player.extensionCooldown*10)/10 + 's' : 'X';
+      const extendLabel = readyIn + uiText(' · 伸棍突刺',' · Extend staff');
+      const buttonLabel = narrowArts.matches ? readyIn + uiText('\n伸棍','\nExtend') : extendLabel;
+      if (extendButton.textContent !== buttonLabel) extendButton.textContent = buttonLabel;
+      if (extendButton.getAttribute('aria-label') !== extendLabel) extendButton.setAttribute('aria-label',extendLabel);
       const hpPct = Math.max(0, player.hp / player.maxHp) * 100;
       const qiPct = Math.max(0, player.qi / player.maxQi) * 100;
       const awakenPct = Math.max(0, player.awakenGauge / player.maxAwakenGauge) * 100;
@@ -14837,10 +15541,12 @@
       document.getElementById('awaken-bar').style.width = `${awakenPct}%`;
       const awakenName = gameState.playableHero === 'erlang'
         ? uiText('天律觉醒', "Heaven's Law")
-        : uiText('大闹天宫', 'Havoc Awakening');
+        : uiText('大闹天宫', touchHud.matches ? 'Awaken' : 'Havoc Awakening');
       document.getElementById('awaken-text').innerText = player.isAwakened
         ? uiText(`觉醒中 (${Math.ceil(player.awakenDuration)}秒)`, `Awakened (${Math.ceil(player.awakenDuration)}s)`)
-        : (awakenPct >= 100 ? uiText('觉醒就绪: 按 [G] 施展', 'Awakening Ready: Press [G]') : `${awakenName}: ${Math.round(awakenPct)}%`);
+        : awakenPct < 100 ? `${awakenName}: ${Math.round(awakenPct)}%`
+        : touchHud.matches ? uiText('觉醒就绪 · 觉 / G', 'Awaken ready · G')
+        : uiText('觉醒就绪: 按 [G] 施展', 'Awakening Ready: Press [G]');
 
       document.getElementById('gold-val').innerText = gameState.gold;
       document.getElementById('ashes-val').innerText = gameState.ashes;
@@ -14918,7 +15624,8 @@
         const livingBosses = enemies.filter(e => e.isBoss && e.alive && !e.isSubdued);
         if (livingBosses.length) {
           const combinedHp = livingBosses.reduce((sum, boss) => sum + Math.max(0, boss.hp), 0);
-          const combinedMaxHp = livingBosses.reduce((sum, boss) => sum + boss.maxHp, 0);
+          // Subduing a king must not refill the combined health bar.
+          const combinedMaxHp = enemies.reduce((sum, boss) => sum + (boss.isBoss && !boss.isAlly ? boss.maxHp : 0), 0);
           const bossPct = Math.max(0, combinedHp / Math.max(1, combinedMaxHp)) * 100;
           const _bossFillEl = document.getElementById('boss-bar-fill');
           _bossFillEl.style.width = `${bossPct}%`;
@@ -14930,6 +15637,19 @@
     // MAIN GAME LOOP & RENDERING
     let lastTime = 0;
     let worldHitStopRemaining = 0;
+    // Cast effects and delayed seals belong to this encounter's simulation.
+    const combatActions = [];
+    function scheduleCombatAction(seconds, run) {
+      combatActions.push({ seconds, run });
+    }
+    function advanceCombatActions(dt) {
+      for (let i = 0; i < combatActions.length && !isGameplayPaused();) {
+        const action = combatActions[i];
+        if ((action.seconds -= dt) > 0) { i++; continue; }
+        combatActions.splice(i, 1);
+        action.run();
+      }
+    }
 
     function beginConfirmedMeleeHitStop(seconds) {
       worldHitStopRemaining = Math.max(worldHitStopRemaining, Math.max(0, Math.min(.11, seconds || 0)));
@@ -15045,6 +15765,81 @@
       }
     }
 
+    // Three of the 27 stages only have art in the original campaign atlases.
+    let lastFloorTile;
+    function getStageFloor(biome) {
+      const image = biome === 0 ? beastArt.floor() : window.NanoAssets?.getBiomeImage?.(biome);
+      if (image) return image;
+      if (lastFloorTile?.biome === biome) return lastFloorTile.tile;
+      const atlases = ['campaign_biomes', 'campaign_pilgrimage_biomes', 'campaign_final_biomes'];
+      const atlas = loadedImages[atlases[Math.floor(biome/9)]];
+      if (!atlas?.naturalWidth) return beastArt.floor();
+      const size = atlas.naturalWidth / 3;
+      const tile = document.createElement('canvas');
+      tile.width = tile.height = size;
+      tile.getContext('2d').drawImage(atlas, (biome%3)*size, Math.floor((biome%9)/3)*size, size,size,0,0,size,size);
+      lastFloorTile = {biome,tile};
+      return tile;
+    }
+
+    function drawClassicArena() {
+      // 1. Draw Expansive Celestial Palace Battlefield (2400 x 1800)
+      const arenaW = 2400;
+      const arenaH = 1800;
+      const halfW = arenaW / 2;
+      const halfH = arenaH / 2;
+
+      ctx.imageSmoothingEnabled = true;
+      const campaignFloor = loadedImages['campaign_biomes'];
+      const pilgrimageFloor = loadedImages['campaign_pilgrimage_biomes'];
+      const finalJourneyFloor = loadedImages['campaign_final_biomes'];
+      const floorImg = loadedImages['seamless_floor'];
+      const requestedAtlasIndex = Math.max(0, Math.min(2, Math.floor((gameState.campaignBiome || 0) / 9)));
+      const campaignAtlases = [campaignFloor, pilgrimageFloor, finalJourneyFloor];
+      const requestedCampaignFloor = campaignAtlases[requestedAtlasIndex];
+      const activeCampaignFloor = requestedCampaignFloor && requestedCampaignFloor.complete && requestedCampaignFloor.naturalWidth > 0
+        ? requestedCampaignFloor : campaignFloor;
+      const mountain = gameState.campaignRoute === 'journey' && gameState.campaignBiome === 0 && beastArt.floor();
+      const nanoBiome = !mountain && window.NanoAssets?.getBiomeImage?.(gameState.campaignBiome || 0);
+      if (mountain) {
+        ctx.drawImage(mountain, -halfW, -halfH, arenaW, arenaH);
+      } else if (nanoBiome) {
+        ctx.drawImage(nanoBiome, -halfW, -halfH, arenaW, arenaH);
+      } else if (activeCampaignFloor && activeCampaignFloor.complete && activeCampaignFloor.naturalWidth > 0) {
+        const cellSize = activeCampaignFloor.naturalWidth / 3;
+        const atlasOffset = activeCampaignFloor === finalJourneyFloor ? 18 : (activeCampaignFloor === pilgrimageFloor ? 9 : 0);
+        const biomeIndex = Math.max(0, Math.min(8, (gameState.campaignBiome || 0) - atlasOffset));
+        const biomeCol = biomeIndex % 3;
+        const biomeRow = Math.floor(biomeIndex / 3);
+        ctx.drawImage(activeCampaignFloor, biomeCol * cellSize, biomeRow * cellSize, cellSize, cellSize, -halfW, -halfH, arenaW, arenaH);
+        const edgeShade = ctx.createRadialGradient(0, 0, 260, 0, 0, 1350);
+        edgeShade.addColorStop(0, 'rgba(0,0,0,0.02)');
+        edgeShade.addColorStop(1, 'rgba(4,3,12,0.48)');
+        ctx.fillStyle = edgeShade;
+        ctx.fillRect(-halfW, -halfH, arenaW, arenaH);
+      } else if (floorImg && floorImg.complete && floorImg.naturalWidth > 0) {
+        const tileS = 600;
+        for (let tx = -halfW; tx < halfW; tx += tileS) {
+          for (let ty = -halfH; ty < halfH; ty += tileS) {
+            ctx.drawImage(floorImg, tx, ty, Math.min(tileS, halfW - tx), Math.min(tileS, halfH - ty));
+          }
+        }
+      } else {
+        ctx.fillStyle = '#161026';
+        ctx.fillRect(-halfW, -halfH, arenaW, arenaH);
+      }
+      ctx.imageSmoothingEnabled = false;
+
+      journeyCombat.atmosphere(ctx);
+
+      // Arena edge follows the chapter palette instead of forcing palace gold
+      // onto forests, sea floors, mountains, and pilgrimage wilderness.
+      const stageAccent = getCampaignStage(gameState.chamberIndex).accent;
+      if (window.NanoAssets?.hooks?.biomesB?.drawArenaFrame) {
+        window.NanoAssets.hooks.biomesB.drawArenaFrame(ctx, halfW, halfH, gameState.campaignBiome || 0, stageAccent);
+      }
+    }
+
     function gameLoop(currentTime) {
       requestAnimationFrame(gameLoop);
 
@@ -15067,6 +15862,7 @@
           nanoGameplay?.tick?.(dt);
           window.NanoAssets?.hooks?.audio?.updateBiome?.(gameState.campaignBiome || 0, dt);
           player.update(dt);
+          advanceCombatActions(dt);
 
           monkeyClones.forEach(c => c.update(dt));
           monkeyClones = monkeyClones.filter(c => c.alive);
@@ -15109,7 +15905,8 @@
           if (gameState.chamberCleared && !jqBusy) {
             for (const gate of exitGates) {
               const dist = Math.hypot(player.x - gate.x, player.y - gate.y);
-              if (dist <= gate.radius + player.radius) {
+              if (dist > gate.radius + player.radius) gate.waitForExit = false;
+              else if (!gate.waitForExit) {
                 jqOpenGate(gate);
                 break;
               }
@@ -15140,69 +15937,46 @@
         ctx.translate(cameraOffsetX, cameraOffsetY);
         // Preserve the central aim point, but show more dodging room on phones.
         const zoom = arenaZoom();
-        if (zoom < 1) {
+        if (zoom !== 1) {
           ctx.translate(player.x,player.y);
           ctx.scale(zoom,zoom);
           ctx.translate(-player.x,-player.y);
           ctx.imageSmoothingEnabled = true;
         }
 
-        // 1. Draw Expansive Celestial Palace Battlefield (2400 x 1800)
-        const arenaW = 2400;
-        const arenaH = 1800;
-        const halfW = arenaW / 2;
-        const halfH = arenaH / 2;
-
-        ctx.imageSmoothingEnabled = true;
-        const campaignFloor = loadedImages['campaign_biomes'];
-        const pilgrimageFloor = loadedImages['campaign_pilgrimage_biomes'];
-        const finalJourneyFloor = loadedImages['campaign_final_biomes'];
-        const floorImg = loadedImages['seamless_floor'];
-        const requestedAtlasIndex = Math.max(0, Math.min(2, Math.floor((gameState.campaignBiome || 0) / 9)));
-        const campaignAtlases = [campaignFloor, pilgrimageFloor, finalJourneyFloor];
-        const requestedCampaignFloor = campaignAtlases[requestedAtlasIndex];
-        const activeCampaignFloor = requestedCampaignFloor && requestedCampaignFloor.complete && requestedCampaignFloor.naturalWidth > 0
-          ? requestedCampaignFloor : campaignFloor;
-        const mountain = gameState.campaignRoute === 'journey' && gameState.campaignBiome === 0 && beastArt.floor();
-        const nanoBiome = !mountain && window.NanoAssets?.getBiomeImage?.(gameState.campaignBiome || 0);
-        if (mountain) {
-          ctx.drawImage(mountain, -halfW, -halfH, arenaW, arenaH);
-        } else if (nanoBiome) {
-          ctx.drawImage(nanoBiome, -halfW, -halfH, arenaW, arenaH);
-        } else if (activeCampaignFloor && activeCampaignFloor.complete && activeCampaignFloor.naturalWidth > 0) {
-          const cellSize = activeCampaignFloor.naturalWidth / 3;
-          const atlasOffset = activeCampaignFloor === finalJourneyFloor ? 18 : (activeCampaignFloor === pilgrimageFloor ? 9 : 0);
-          const biomeIndex = Math.max(0, Math.min(8, (gameState.campaignBiome || 0) - atlasOffset));
-          const biomeCol = biomeIndex % 3;
-          const biomeRow = Math.floor(biomeIndex / 3);
-          ctx.drawImage(activeCampaignFloor, biomeCol * cellSize, biomeRow * cellSize, cellSize, cellSize, -halfW, -halfH, arenaW, arenaH);
-          const edgeShade = ctx.createRadialGradient(0, 0, 260, 0, 0, 1350);
-          edgeShade.addColorStop(0, 'rgba(0,0,0,0.02)');
-          edgeShade.addColorStop(1, 'rgba(4,3,12,0.48)');
-          ctx.fillStyle = edgeShade;
-          ctx.fillRect(-halfW, -halfH, arenaW, arenaH);
-        } else if (floorImg && floorImg.complete && floorImg.naturalWidth > 0) {
-          const tileS = 600;
-          for (let tx = -halfW; tx < halfW; tx += tileS) {
-            for (let ty = -halfH; ty < halfH; ty += tileS) {
-              ctx.drawImage(floorImg, tx, ty, Math.min(tileS, halfW - tx), Math.min(tileS, halfH - ty));
-            }
+        // The same ground projection drives the WebGL camera and the original
+        // canvas layer for spell effects, story sprites, gate labels and damage.
+        let stage = gameState.hasStarted ? window.sageStage : null;
+        if (!stage) window.sageStage?.hide();
+        if (stage) {
+          const {depth,focus} = stage;
+          const x = player.x - (shakeX + _camRecoil.x) / zoom;
+          const y = player.y - (focus + (shakeY + _camRecoil.y) / zoom) / depth;
+          const shot = projectiles.find(q => q instanceof RuyiBoomerangProjectile && q.owner === player);
+          const profile = player.activeRuyiContactProfile;
+          const progress = profile ? getRuyiAuthoredProgress(1-player.attackDuration/player.attackMaxDuration,profile,player.activeAttackContactAt) : 0;
+          const contact = profile && getRuyiWorldShaft(player.x,player.y,player.attackAngle,profile,progress,player.activeAttackReach,player.getRuyiBodyHandAnchor(progress,profile));
+          try {
+            stage.render({w:viewWidth,h:viewHeight,x,y,zoom,p:player,state:gameState,time:window._nanoClock||0,
+              aim:Math.atan2(gameState.mouse.y-viewHeight/2,gameState.mouse.x-viewWidth/2),
+              foes:enemies, floor:getStageFloor(gameState.campaignBiome),
+              gourd:staffArts.gourd,loot:staffArts.loot,clones:monkeyClones,spells:fxList,missiles:projectiles,guardian:guardians.visuals(),kite:activeClockworkKite,
+              shot,contact,paused:isGameplayPaused()});
+            ctx.setTransform(deviceScale,0,0,deviceScale,0,0);
+            ctx.translate(viewWidth/2,viewHeight/2);
+            ctx.scale(zoom,zoom*depth);
+            ctx.translate(-x,-y);
+            ctx.imageSmoothingEnabled=true;
+          } catch (err) {
+            console.warn('3D stage unavailable',err);
+            stage.hide();
+            stage = window.sageStage = null;
           }
-        } else {
-          ctx.fillStyle = '#161026';
-          ctx.fillRect(-halfW, -halfH, arenaW, arenaH);
-        }
-        ctx.imageSmoothingEnabled = false;
-
-        journeyCombat.atmosphere(ctx);
-
-        // Arena edge follows the chapter palette instead of forcing palace gold
-        // onto forests, sea floors, mountains, and pilgrimage wilderness.
-        const stageAccent = getCampaignStage(gameState.chamberIndex).accent;
-        if (window.NanoAssets?.hooks?.biomesB?.drawArenaFrame) {
-          window.NanoAssets.hooks.biomesB.drawArenaFrame(ctx, halfW, halfH, gameState.campaignBiome || 0, stageAccent);
         }
 
+        if (!stage) {
+          drawClassicArena();
+        }
         // 2. Draw Exit Gates. Keep the reward field visually neutral: the
         // former player-side arrow looked like it recommended one boon.
         if (gameState.chamberCleared) {
@@ -15225,35 +15999,83 @@
           exitGates.forEach(gate => {
             const label = gameState.language === 'en' ? translateGameText(gate.label) : gate.label;
             const gateWithLabel = { ...gate, label };
+            ctx.save();
+            if (stage) {
+              ctx.translate(gate.x,gate.y);
+              ctx.scale(1,1/stage.depth);
+              ctx.translate(-gate.x,-gate.y);
+            }
             worldFx?.drawExitGate?.(ctx, gateWithLabel, window._nanoClock || 0, gameState.reducedMotion, drawGodPortrait);
+            ctx.restore();
           });
         }
 
         window.NanoAssets?.hooks?.world?.drawArenaGlow?.(ctx, player, window._nanoClock || 0, gameState.reducedMotion, enemies);
         nanoGameplay?.drawHeroMomentum?.(ctx, player);
-        journeyCombat.aura(ctx);
+        if (!stage) journeyCombat.aura(ctx);
         for (const e of enemies) if (e.intent) JourneyBeasts.warning(ctx,e);
 
         // 3. Ground effects sit below characters; actors are depth-sorted by feet.
-        for (let i = 0; i < fxList.length; i++) if (isGroundEffect(fxList[i])) fxList[i].draw(ctx);
+        for (let i = 0; i < fxList.length; i++) if (!stage?.drawn.has(fxList[i]) && isGroundEffect(fxList[i])) fxList[i].draw(ctx);
         renderActors.length = 0;
-        for (let i = 0; i < monkeyClones.length; i++) renderActors.push({ entity: monkeyClones[i], y: monkeyClones[i].y });
+        if (!stage) for (let i = 0; i < monkeyClones.length; i++) renderActors.push({ entity: monkeyClones[i], y: monkeyClones[i].y });
         // Keep the hero visible through a crowd of melee attackers.
-        renderActors.push({ entity: player, y: player.y + 46 });
-        for (let i = 0; i < enemies.length; i++) renderActors.push({ entity: enemies[i], y: enemies[i].y });
+        if (!stage) renderActors.push({ entity: player, y: player.y + 46 });
+        for (let i = 0; i < enemies.length; i++) if (!stage?.seen.has(enemies[i])) renderActors.push({ entity: enemies[i], y: enemies[i].y });
         if (activeLubanAvatar) renderActors.push({ entity: activeLubanAvatar, y: activeLubanAvatar.y });
-        if (activeClockworkKite) renderActors.push({ entity: activeClockworkKite, y: activeClockworkKite.y });
+        if (!stage && activeClockworkKite) renderActors.push({ entity: activeClockworkKite, y: activeClockworkKite.y });
         renderActors.sort((a, b) => a.y - b.y);
-        for (let i = 0; i < renderActors.length; i++) renderActors[i].entity.draw(ctx);
-        guardians.draw(ctx);
-        projectiles.forEach(p => p.draw(ctx));
-        speechBubbles.forEach(sb => sb.draw(ctx));
-        for (let i = 0; i < fxList.length; i++) if (!isGroundEffect(fxList[i])) fxList[i].draw(ctx);
+        for (const {entity} of renderActors) {
+          // Upright illustrated actors stay at their original proportions.
+          if (stage && !entity.telegraphZone) {
+            ctx.save();
+            ctx.translate(entity.x,entity.y);
+            ctx.scale(1,1/stage.depth);
+            ctx.translate(-entity.x,-entity.y-30);
+            entity.draw(ctx);
+            ctx.restore();
+          } else entity.draw(ctx);
+        }
+        if (stage) stage.overlay(ctx);
+        if (!stage) { guardians.draw(ctx); staffArts.classic(ctx); }
+        projectiles.forEach(p => {
+          if (!stage?.drawn.has(p)) p.draw(ctx);
+        });
+        if (!stage) speechBubbles.forEach(sb => sb.draw(ctx));
+        for (let i = 0; i < fxList.length; i++) if (!stage?.drawn.has(fxList[i]) && !isGroundEffect(fxList[i])) fxList[i].draw(ctx);
         nanoGameplay?.drawBursts?.(ctx);
-        floatingTexts.forEach(ft => ft.draw(ctx));
+        const captions = [];
+        floatingTexts.forEach(ft => {
+          if (stage && typeof ft.text === 'string' && ft.text.length >= 5 && ft.alpha > 0) captions.push(ft);
+          else ft.draw(ctx);
+        });
 
         ctx.restore();
         nanoGameplay?.drawScreenOverlay?.(ctx, viewWidth, viewHeight);
+        if (stage && (captions.length || speechBubbles.length)) {
+          // The angled camera puts floating labels across faces. Keep damage
+          // numbers in the world and show long skill names next to dialogue.
+          const speech = speechBubbles.find(sb => sb.duration > 0 && sb.entity.isBoss);
+          if (speech) captions.unshift(speech);
+          const compact = viewHeight < 640;
+          let y = compact ? viewHeight*.74 : viewHeight-185;
+          ctx.save();
+          ctx.font = getCanvasFont(viewWidth < 900 ? 12 : 16, 700);
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          for (const line of captions.slice(compact ? -1 : -2).reverse()) {
+            ctx.globalAlpha = Math.max(0,line.alpha);
+            const width = Math.min(viewWidth*.68,ctx.measureText(line.text).width+40);
+            ctx.fillStyle = 'rgba(8,12,19,.85)';
+            ctx.beginPath();
+            ctx.roundRect((viewWidth-width)/2,y-14,width,28,8);
+            ctx.fill();
+            ctx.fillStyle = line.color || '#ffe1a2';
+            ctx.fillText(line.text,viewWidth/2,y,width-24);
+            y -= 31;
+          }
+          ctx.restore();
+        }
       } catch (err) {
         console.error("Game loop render error:", err);
       }
@@ -15273,7 +16095,9 @@
         floatingTexts.push(new FloatingText(x,y-60,label,color,14));
       }
     });
+    const staffArts = createStaffArts();
     const guardians = JourneyGuardians.create({
+      perfect:staffArts.perfect,
       game:gameState, player:()=>player, enemies:()=>enemies, gates:()=>exitGates, paused:isGameplayPaused,
       profile:()=>guardianState, setProfile:value=>{ guardianState=value; }, save:saveMetaProgress,
       refresh:updateHUD, chime:()=>sound.playJadeChime(),
@@ -15296,7 +16120,13 @@
     journeyCombatReady = true;
     guardians.hud();
 
+    if (location.protocol !== 'file:' && new URLSearchParams(location.search).get('view') !== 'classic') {
+      import('./sage/stage.js').then(m => m.createStage(canvas)).then(stage => {
+        window.sageStage = stage;
+      }).catch(error => console.warn('Using the canvas renderer',error));
+    }
     // Launch Game
+    protectStoredScrolls();
     player.resetForRun();
     gameState.isPaused = true;
     gameState.hasStarted = false;
@@ -15360,6 +16190,13 @@
     const done = () => { try { settleReady(); } catch (_) {} };
     const announce = () => { try { BANK.onChange && BANK.onChange(BANK); } catch (_) {} };
 
+    // A slow response from a previous login must never populate the next
+    // student's gate. Invalidate both the data and outstanding read on change.
+    let bankRevision = 0;
+    function clearBankData() {
+      Object.assign(BANK, { source:'none', questions:[], total:0, usable:0, skipped:{} });
+      return ++bankRevision;
+    }
     let app, auth, db, addDoc, collection, Timestamp, fs;
     try {
       const [{ initializeApp }, authMod, fsMod, { initializeAppCheck, ReCaptchaV3Provider }] = await Promise.all([
@@ -15394,25 +16231,37 @@
 
       BANK.signIn = async () => {
         const provider = new authMod.GoogleAuthProvider();
-        await authMod.signInWithPopup(auth, provider);
+        const result = await authMod.signInWithPopup(auth, provider);
+        // The popup and observer can finish in either order. Only start
+        // the read for the active identity, once, then use the gate timer.
+        if (auth.currentUser?.uid === result.user.uid) setBankUser(auth.currentUser);
       };
 
       // The game is served from the same origin as the portal, so a student
       // who signed in there is already signed in here — no second sign-in in
       // the ordinary case.
-      authMod.onAuthStateChanged(auth, user => {
+      function setBankUser(user) {
+        if (user && BANK.user?.uid === user.uid) return;
         BANK.user = user ? { uid: user.uid, email: user.email || '', name: user.displayName || (user.email || '').split('@')[0] } : null;
         if (!user) {
+          clearBankData();
+          BANK.reload = async () => {};
           BANK.state = 'signedout';
-          BANK.source = 'none';
-          BANK.questions = [];
           BANK.why = 'signed-out';
           announce(); done();
           return;
         }
-        BANK.reload = () => loadBank(fsMod).catch(reportLoadFailure);
+        BANK.reload = () => {
+          if (!BANK.user) return Promise.resolve();
+          if (BANK.state !== 'loading') BANK.ready = new Promise(res => { settleReady = () => res(BANK); });
+          const revision = clearBankData();
+          return loadBank(fsMod, revision).catch(err => {
+            if (revision === bankRevision) reportLoadFailure(err);
+          });
+        };
         BANK.reload();
-      });
+      }
+      authMod.onAuthStateChanged(auth, setBankUser);
     } catch (err) {
       console.warn('[journey] Firebase unavailable, the gate uses its built-in set:', err);
       BANK.state = 'error';
@@ -15428,7 +16277,7 @@
       announce(); done();
     }
 
-    async function loadBank(fs) {
+    async function loadBank(fs, revision) {
       BANK.state = 'loading';
       BANK.why = '';
       announce();
@@ -15439,7 +16288,9 @@
         if (snap.exists() && snap.data().uid) ownerUid = snap.data().uid;
       } catch (e) { console.warn('[journey] bank owner lookup:', e); }
 
+      if (revision !== bankRevision) return;
       const snap = await fs.getDocs(fs.collection(db, 'users', ownerUid, QUESTIONS_COL));
+      if (revision !== bankRevision) return;
       const usable = [];
       const skipped = {};
       snap.forEach(d => {
@@ -15582,7 +16433,10 @@
     // inside its wording still reaches the card with the picture on it.
     function firstImage(html) {
       const m = /<img\b[^>]*\bsrc\s*=\s*("([^"]*)"|'([^']*)')/i.exec(String(html || ''));
-      return m ? (m[2] || m[3] || '') : '';
+      if (!m || !(m[2] || m[3])) return null;
+      const tag = String(html).slice(m.index).split('>')[0];
+      const alt = /\s+alt\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(tag);
+      return {src:m[2] || m[3], alt:alt ? plain(alt[1] || alt[2] || alt[3] || '') : ''};
     }
 
     // Refusing a question RETURNS A REASON rather than a bare null, so the load
@@ -15658,7 +16512,8 @@
       // The wording, and the ONE picture the card has room for. A question
       // with several pictures is a figure study, not a doorway question.
       const texts = blocks.filter(b => b.type === 'text').map(b => String(b.content || ''));
-      const pictures = blocks.filter(b => b.type === 'image').map(b => b.url || b.src || '')
+      const pictures = blocks.filter(b => b.type === 'image' && (b.url || b.src))
+        .map(b => ({src:b.url || b.src, alt:plain(b.alt || b.altText || b.description || b.caption || '')}))
         .concat(texts.map(firstImage))
         .filter(Boolean);
       if (pictures.length > 1) return no('many-pictures');
@@ -15680,7 +16535,8 @@
         // The same wording with its underline / bold still on it. Everything
         // else is escaped, so the card can hand this to innerHTML.
         stemHtml: stemMarkup(texts.join(' ')),
-        picture: pictures[0] || '',
+        picture: pictures[0]?.src || '',
+        pictureAlt: pictures[0]?.alt || '',
         options,
         correctId: mcq.correctId,
         fromBank: true

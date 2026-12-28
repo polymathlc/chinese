@@ -24,7 +24,7 @@
 //    chapters, so it is shown and never ranked on.
 import fs from 'fs';
 
-const APP = new URL('../app.js', import.meta.url).pathname;
+const APP = new URL('../app.js', import.meta.url);
 const src = fs.readFileSync(APP, 'utf8');
 
 const cut = (from, to, what) => {
@@ -107,7 +107,7 @@ test('the month key is SINGAPORE time and shaped YYYY-MM', () => {
 test('the key the board reads is the key the GAME writes', () => {
   // The game carries its own copy — it is a separate page and cannot import
   // this one — so the two are checked against each other here.
-  const game = fs.readFileSync(new URL('../journey/index.html', import.meta.url).pathname, 'utf8');
+  const game = fs.readFileSync(new URL('../journey/index.html', import.meta.url), 'utf8');
   const m = /function monthKey\(\)\s*\{([\s\S]*?)\n    \}/.exec(game);
   ok(m, 'the game has no monthKey() — the board would be filed under nothing');
   const gameKey = new Function('return function monthKey() {' + m[1] + '}')();

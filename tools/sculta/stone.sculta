@@ -1,0 +1,5 @@
+# Sculta 0.5.1. Independent mesh assets at their own local origin.
+# Export one GLB per named part, never a union or full scene.
+crag = loft([(-1,[(-.72,-.69),(.55,-.8),(1,-.2),(.58,.85),(-.5,.79),(-1,.19)]),(.25,[(-.87,-.51),(.58,-.69),(.87,-.24),(.57,.66),(-.59,.9),(-.94,.15)]),(.92,[(-.62,-.3),(.2,-.6),(.76,-.25),(.48,.37),(-.6,.49),(-.76,.19)])]) | cut(box(4,4,2,at=(0,0,1.68),rot=(13,17,0))) | cut(box(2,3,1.7,at=(-1.48,0,.86),rot=(14,-25,-5))) | deform("noise",amount=.105,scale=3,seed=12,subdivs=2) | flat()
+shale = icosphere(1,subdiv=2) | deform("noise",amount=.23,scale=2.8,seed=19) | scale(1.23,.87,1.32) | intersect(box(1.86,1.55,1.7,rot=(7,-14,21))) | cut(box(2,3,2,at=(1.42,0,1),rot=(8,32,0))) | flat()
+wedge = extrude2d([(-1,-.62),(.25,-.89),(.8,-.4),(1,.17),(.8,.67),(-.69,.87),(-.92,.39)],-1,1) | deform("noise",amount=.16,scale=2.8,seed=22) | cut(box(3,4,2,at=(0,0,1.6),rot=(23,-19,0))) | cut(box(2,4,3,at=(-1.55,0,.88),rot=(4,-24,3))) | flat()

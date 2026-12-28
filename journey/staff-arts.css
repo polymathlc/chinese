@@ -1,0 +1,129 @@
+#staff-arts[hidden]{display:none}
+#staff-arts{
+  position:absolute;bottom:22px;left:53%;transform:translateX(-50%);
+  display:flex;gap:5px;width:min(30vw,438px);z-index:23;pointer-events:auto;
+}
+#staff-arts button{
+  --ink:#ffd889;position:relative;isolation:isolate;cursor:pointer;
+  flex:1;min-width:0;padding:4px 0;min-height:74px;
+  display:grid;justify-items:center;align-content:center;gap:2px;
+  background:radial-gradient(ellipse at 50% 12%,color-mix(in srgb,var(--ink) 26%,#101824),#080f18 85%);
+  color:var(--ink);border:1px solid color-mix(in srgb,var(--ink) 68%,black);border-radius:8px;
+  box-shadow:0 3px 9px #000b,inset 0 0 0 2px #0b1018,inset 0 0 0 3px #ffffff16;
+  font:700 clamp(10px,.85vw,13px)/1.1 var(--font-body);touch-action:none;
+}
+#staff-arts [data-art=pull]{--ink:#78ece8}
+#staff-arts [data-art=stun]{--ink:#d7b2ff}
+#staff-arts button:before{content:'';position:absolute;bottom:1px;left:2px;right:2px;height:var(--cd,0);z-index:-1;background:#030712d6;border-radius:6px}
+#staff-arts svg{width:30px;height:30px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linejoin:round;stroke-linecap:round;filter:drop-shadow(0 0 4px currentColor)}
+#staff-arts kbd{position:absolute;left:4px;top:-6px;border-radius:4px;padding:2px 4px;color:#1d1410;background:var(--ink);font:800 11px/1 system-ui}
+#staff-arts small{font:650 11px/1.1 system-ui;color:#f3f6fa}
+#staff-arts .low:not(.lit) :is(b,svg){opacity:.52}
+#staff-arts :is(button.lit,button:hover,button:focus-visible){border-color:var(--ink);box-shadow:0 0 14px color-mix(in srgb,var(--ink) 60%,transparent),inset 0 0 16px #f3b44644}
+#staff-guide article{padding:24px 30px;background:linear-gradient(140deg,#132d38,#120f1d);border:1px solid #bb965f;border-radius:14px;width:min(660px,96vw);max-height:90dvh;overflow:auto;font:14px/1.48 var(--font-body);color:#e3edf5}
+#staff-guide h2,#staff-guide h3{color:#ffda90;margin:12px 0 3px}
+#staff-guide p{margin:4px 0 10px}
+#staff-guide button{float:right;background:#fbd48d;padding:8px 15px;border:0;border-radius:5px;cursor:pointer;color:#170e0b;font:bold 13px var(--font-body)}
+@media(min-width:901px) and (pointer:fine){
+  #ui-layer:has(#staff-arts:not([hidden])) .action-slot{width:6.45vw;max-width:106px}
+  #ui-layer:has(#staff-arts:not([hidden])) .quick-buttons{width:29vw;gap:4px}
+  #ui-layer:has(#staff-arts:not([hidden])) .quick-buttons .btn-hud{font-size:11px;min-height:28px;padding:5px 8px}
+  #ui-layer:has(#staff-arts:not([hidden])) ~ #combo-chain-readout{bottom:110px}
+}
+@media(max-width:900px),(pointer:coarse){
+  #staff-arts{left:46%;width:min(41vw,330px);bottom:15px}
+  #staff-arts button{min-height:54px;font-size:10px}
+  #staff-arts svg{height:20px;width:20px}
+  #staff-arts kbd{display:none}
+  #staff-arts small{font-size:10px}
+  #ui-layer:has(#staff-arts:not([hidden])) ~ #combo-chain-readout{bottom:76px;left:46%}
+  #ui-layer:has(#staff-arts:not([hidden])) ~ #tutorial-card{bottom:105px;left:46%}
+}
+#elite-label{font:700 12px/1.6 var(--font-body);text-align:center}
+#elite-label:not([hidden]) + #journey-radar{margin-bottom:0}
+@media(min-width:901px) and (pointer:fine){#guardian-tracker:has(#elite-label:not([hidden])) + #staff-arts + #extend-staff{top:294px}}
+#staff-arts [data-heal]{--ink:#75f1b2}
+@media(max-width:1250px){#staff-arts button{font-size:10px}#staff-arts{gap:3px}}
+@media(max-width:650px){#staff-arts small{font-size:9px}}
+@media(max-width:900px) and (orientation:portrait){
+  #ui-layer .player-bars{width:min(54vw,280px);min-width:0;flex:0 0 min(54vw,280px)}
+  #ui-layer .bar-text span{white-space:nowrap}
+  #ui-layer .bar-text span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
+  #ui-layer .bar-text span:last-child{flex:none}
+  #ui-layer .hero-tag{min-width:0}
+  #ui-layer .currency-panel{width:38vw}
+  #ui-layer #boss-hud{top:202px;width:min(90vw,450px)}
+  #ui-layer #boss-hud .boss-name{font-size:12px}
+}
+#staff-arts button:focus-visible,#extend-staff:focus-visible,#staff-guide :focus-visible {
+  outline:3px solid #fff;outline-offset:2px;
+}
+#staff-arts .low:not(.lit) b{opacity:.87}
+#staff-arts [aria-disabled=true]{cursor:default}
+/* Reserve the last column for Extend at every text width. Keep a larger
+   first column for Whirlwind without shrinking the other four hit areas. */
+@media(max-width:650px) and (orientation:portrait){
+  #ui-layer{--art-inset:max(6px,env(safe-area-inset-left));--extend-width:clamp(55px,16vw,88px);
+    --arts-bottom:calc(157px + env(safe-area-inset-bottom))}
+  #staff-arts{transform:none;left:var(--art-inset);right:calc(var(--art-inset) + var(--extend-width) + 4px);
+    width:auto;bottom:var(--arts-bottom);gap:3px;display:grid;grid-template-columns:1.35fr repeat(4,1fr)}
+  #staff-arts button{font-size:clamp(9px,2.6vw,11px);min-height:54px;overflow-wrap:normal}
+  #staff-arts[hidden]{display:none}
+  #ui-layer #extend-staff{bottom:var(--arts-bottom);right:var(--art-inset);width:var(--extend-width);
+    height:54px;white-space:pre-line;padding:1px;font-size:11px;line-height:1.45}
+  #ui-layer:has(#staff-arts:not([hidden])) .quick-buttons{bottom:calc(var(--arts-bottom) + 62px)}
+  #ui-layer:has(#staff-arts:not([hidden])) ~ #combo-chain-readout{transition:none;left:50%;bottom:calc(270px + env(safe-area-inset-bottom))}
+  #ui-layer:has(#staff-arts:not([hidden])) ~ #tutorial-card{left:50%;bottom:calc(298px + env(safe-area-inset-bottom))}
+  .touch-controls .touch-action:not(.primary){font-size:clamp(10px,3vw,12px);padding:0}
+}
+/* Short screens need a clear lane through the middle for combat. */
+@media(orientation:portrait) and (max-height:740px) and (max-width:650px){
+  #ui-layer .hero-tag{display:none}
+  #ui-layer .top-center-hud{top:135px}
+  #ui-layer .chamber-title{font:700 11px/1.2 var(--font-body)}
+  #ui-layer #boss-hud{top:177px}
+  #ui-layer:has(#staff-arts:not([hidden])) ~ #tutorial-card{top:135px;bottom:auto;left:10px;
+    transform:none;width:calc(100% - 147px);font:700 10px/1.22 var(--font-body);padding:4px 6px}
+  body:has(#tutorial-card[data-opening]) #ui-layer:has(#staff-arts:not([hidden])) #chamber-name{
+    /* Keep the chapter available to assistive technology during the opening hint. */
+    clip-path:inset(50%)}
+  #ui-layer:has(#staff-arts:not([hidden])) ~ #combo-chain-readout{
+    bottom:calc(225px + env(safe-area-inset-bottom));left:5px;transform:none;width:calc(100vw - 258px);min-width:0;transition:none;
+    font-size:9px;line-height:1.15;letter-spacing:0;padding:3px;overflow-wrap:anywhere}
+}
+@media(orientation:landscape) and (max-height:620px){
+  #ui-layer:has(#staff-arts:not([hidden])) .quick-buttons{bottom:auto}
+  #ui-layer #extend-staff{top:86px;bottom:auto;left:14px;right:auto;min-height:44px;font-size:11px}
+  #staff-arts{left:144px;right:204px;bottom:max(4px,env(safe-area-inset-bottom));width:auto;
+    max-width:440px;margin:auto;transform:none;display:grid;grid-template-columns:1.42fr repeat(4,1fr)}
+  #staff-arts[hidden]{display:none}
+  #staff-arts button{font-size:clamp(9px,1.52vw,11px);min-height:44px}
+  #staff-arts svg{display:none}
+  #ui-layer:has(#staff-arts:not([hidden])) ~ #combo-chain-readout{
+    clip-path:inset(50%);pointer-events:none}
+  #ui-layer:has(#staff-arts:not([hidden])) ~ #tutorial-card{bottom:calc(54px + env(safe-area-inset-bottom));
+    left:144px;right:204px;transform:none;width:auto;max-width:440px;margin:auto}
+  #ui-layer .top-center-hud{width:27vw;left:45%}
+  #ui-layer .chamber-title{font:700 11px/1.18 var(--font-body)}
+  #ui-layer .bar-text span:first-child{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #ui-layer .bar-text span:last-child{flex:none;white-space:nowrap}
+}
+
+@media(orientation:landscape) and (max-height:620px) and (max-width:550px){
+  .touch-controls .touch-stick{left:8px;width:94px;height:94px}
+  .touch-controls .touch-stick-knob{left:23px;top:23px}
+  .touch-controls .touch-actions{right:9px;grid-template-columns:repeat(3,44px);gap:7px}
+  .touch-controls .touch-action{width:44px;height:44px;font-size:10px;padding:0}
+  .touch-controls .touch-action.primary{width:50px;height:50px;font-size:11px}
+  #staff-arts,#ui-layer:has(#staff-arts:not([hidden])) ~ #tutorial-card{left:108px;right:161px}
+}
+@media(max-width:900px),(pointer:coarse){
+  /* The status already includes the localized form name and charge. */
+  #ui-layer .bar-text:has(#awaken-text) span:first-child{display:none}
+  #ui-layer #awaken-text{max-width:100%}
+}
+@media(orientation:landscape) and (min-height:360px) and (max-height:620px){
+  body:not(:has(#tutorial-card[data-opening])) #ui-layer:has(#staff-arts:not([hidden])) ~ #combo-chain-readout{
+    clip-path:none;left:144px;right:204px;bottom:calc(56px + env(safe-area-inset-bottom));min-width:0;
+    max-width:440px;margin:auto;transform:none;font-size:9px;letter-spacing:0}
+}
