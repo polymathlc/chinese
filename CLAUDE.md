@@ -2238,6 +2238,9 @@ cap`, on every call, on every device, until the month turns over.
   one-way ChatGPT fallback too.
 - **A REASONING MODEL IS A FAMILY, NOT ONE ID** (`OPENAI_REASONING_RE`,
   v2.35.0). The default is **`gpt-6.3-astra`** now, and gpt-5.x and gpt-6.3-astra
+
+**Since v2.44.0 ChatGPT is GPT-6.1 Sol again** (value test, 2 Jan 2027: same marks as GPT-6.3 Astra at about a quarter of the price); what is written here about Astra as the default is older.
+
   want the same request SHAPE — `reasoning_effort` yes, `temperature` never.
   A gate written as `/^gpt-5/` therefore does not merely miss the newer model,
   it sends it the WRONG request: a temperature it answers with a **400**, and

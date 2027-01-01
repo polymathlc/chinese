@@ -40,7 +40,7 @@ const api = new Function(`
 var _pref = 'gemini', _key = '', _gemini = true, _kimiKey = '', _kimiOk = true;
 function getAiEngine() { return _pref; }
 function getOpenAiKey() { return _key; }
-function getOpenAiModel() { return 'gpt-6.3-astra'; }
+function getOpenAiModel() { return 'gpt-6.1-sol'; }
 function openAiReasoningEffort(v) { return ['low', 'medium', 'high', 'xhigh', 'max'].includes(v) ? v : 'low'; }
 var localStorage = {
   getItem: function (k) { return /kimi_key/.test(k) ? _kimiKey : ''; },
