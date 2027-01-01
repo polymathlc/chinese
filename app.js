@@ -268,9 +268,9 @@ function transcribeRouteNote() {
 // shared through this subject's existing admin pointer; model overrides and
 // optional fallback keys stay on this device.
 const AI_ENGINE_STORE = { engine: 'zh_ai_engine', key: 'zh_openai_key', model: 'zh_openai_model', imageModel: 'zh_openai_image_model', kimiKey: 'zh_kimi_key', kimiModel: 'zh_kimi_model', modelGen: 'zh_openai_model_gen', modelChoice: 'zh_openai_model_choice', engineGen: 'zh_ai_engine_gen', engineChoice: 'zh_ai_engine_choice' };
-const OPENAI_DEFAULT_MODEL = 'gpt-6.3-astra';
+const OPENAI_DEFAULT_MODEL = 'gpt-6.1-sol';
 /* A REASONING MODEL IS A FAMILY, NOT ONE ID, and this is the one place the
-   family is named. gpt-5.x and gpt-6.3-astra behave identically where the
+   family is named. gpt-5.x and gpt-6.1-sol behave identically where the
    request SHAPE is concerned — both take `reasoning_effort` and both REFUSE a
    temperature — so a gate written as /^gpt-5/ does not merely miss the newer
    model, it sends it the WRONG REQUEST: a temperature it answers with a 400,
@@ -285,10 +285,10 @@ const OPENAI_REASONING_RE = /^(gpt-[5-9]|o[1-9])/;
    that was only ever a default is lifted to the new one ONCE, per device, and
    the flag is what makes a DELIBERATE pick of the old model stick: it is still
    in the dropdown, and choosing it there has to mean something. */
-const OPENAI_SUPERSEDED_MODELS = ['gpt-5.6-sol', 'gpt-6-astra', 'gpt-6.1-sol'];
+const OPENAI_SUPERSEDED_MODELS = ['gpt-5.6-sol', 'gpt-6-astra', 'gpt-6.3-astra'];
 // OpenAI switches these off on 14 Jan 2027, so one still saved is moved even when it was picked by hand.
 const OPENAI_RETIRED_MODELS = ['gpt-4o', 'gpt-4o-mini', 'gpt-4.1', 'gpt-4.1-mini'];
-const OPENAI_MODEL_GEN = 'astra63';
+const OPENAI_MODEL_GEN = 'sol61b';
 (function _openAiLiftDefaultOnce() {
   try {
     if (localStorage.getItem(AI_ENGINE_STORE.engineGen) !== OPENAI_MODEL_GEN) {
@@ -2489,7 +2489,7 @@ async function enterApp(user) {
 
 // App version shown to admins in the sidebar. BUMP THIS on every change you
 // deploy (see CLAUDE.md) so the admin can confirm the latest build is live.
-const APP_VERSION = 'v2.43.0';
+const APP_VERSION = 'v2.44.0';
 
 // =====================================================================
 // THE SUBJECT SWITCHER — one student, four subjects (v2.6.0)
