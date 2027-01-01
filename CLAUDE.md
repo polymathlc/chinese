@@ -2237,7 +2237,7 @@ cap`, on every call, on every device, until the month turns over.
   to carry their own copy of it, and both carried their own copy of the
   one-way ChatGPT fallback too.
 - **A REASONING MODEL IS A FAMILY, NOT ONE ID** (`OPENAI_REASONING_RE`,
-  v2.35.0). The default is **`gpt-6.1-sol`** now, and gpt-5.x and gpt-6.1-sol
+  v2.35.0). The default is **`gpt-6.3-astra`** now, and gpt-5.x and gpt-6.3-astra
   want the same request SHAPE — `reasoning_effort` yes, `temperature` never.
   A gate written as `/^gpt-5/` therefore does not merely miss the newer model,
   it sends it the WRONG request: a temperature it answers with a **400**, and
@@ -2322,9 +2322,9 @@ that only the admin can write.
   model defaults migrate once under `OPENAI_MODEL_GEN = 'sol61'`; explicit model
   changes are marked so future default upgrades can preserve them.
 
-### GPT 6.1 Sol defaults (v2.40.0)
+### GPT-6.3 Astra defaults (v2.43.0; GPT 6.1 Sol from v2.40.0)
 
-Text, image/PDF reading and reasoning share `gpt-6.1-sol`. The client sends the
+Text, image/PDF reading and reasoning share `gpt-6.3-astra`. The client sends the
 chosen model and supported `reasoningEffort` to the Maths server, which applies
 its own model permissions. Low is the standard effort; widget High and Pro
 request high and max. Widgets use the same server-first fallback loop, preserving
@@ -3649,3 +3649,7 @@ gate and read by the page. **Top 3 each month win a $10 voucher.**
   The prize is awarded by a teacher reading the board, never paid out by the
   rules.
 - Run **`node tools/journey-board-tests.mjs`** after touching any of it.
+
+## Newest models (v2.43.0, 2 Jan 2027)
+
+Zhi Kai: "update all chatgpt models to astra 6.3 except decision and image models. gemini update to latest neon models" and "edit in a way that all student facing aspects are unchanged". ChatGPT is `gpt-6.3-astra` (one lift per device, `astra63`; the gpt-4 models stop on 14 Jan 2027 and are always moved). Gemini, the backup, is `gemini-4-neon`, whose thinking counts inside `maxOutputTokens`, so `AI_THINK_ROOM` is added to every budget. Pictures and speech keep their own models.
