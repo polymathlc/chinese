@@ -32,12 +32,12 @@ let count = 0;
 function check(label, fn) { fn(); count++; console.log('  ok  ' + label); }
 const fresh = settings();
 check('new devices use OpenAI and GPT 6.1 Sol', () => {
-  assert.equal(fresh.getAiEngine(), 'openai'); assert.equal(fresh.getOpenAiModel(), 'gpt-6.1-sol');
+  assert.equal(fresh.getAiEngine(), 'openai'); assert.equal(fresh.getOpenAiModel(), 'gpt-6.3-astra');
 });
-for (const old of ['gpt-6-astra', 'gpt-5.6-sol']) {
+for (const old of ['gpt-6-astra', 'gpt-5.6-sol', 'gpt-6.1-sol']) {
   check(`the saved ${old} default migrates`, () => {
     const s = settings({ zh_ai_engine: 'gemini', zh_openai_model: old, zh_openai_model_gen: 'astra' });
-    assert.equal(s.getAiEngine(), 'openai'); assert.equal(s.getOpenAiModel(), 'gpt-6.1-sol');
+    assert.equal(s.getAiEngine(), 'openai'); assert.equal(s.getOpenAiModel(), 'gpt-6.3-astra');
   });
 }
 check('a marked manual engine and model survive migration', () => {
@@ -45,18 +45,22 @@ check('a marked manual engine and model survive migration', () => {
   assert.equal(s.getAiEngine(), 'gemini'); assert.equal(s.getOpenAiModel(), 'gpt-6-astra');
 });
 check('a deliberate older model selected after migration survives reload', () => {
-  const s = settings({ zh_openai_model_gen: 'sol61', zh_openai_model: 'gpt-6-astra' });
+  const s = settings({ zh_openai_model_gen: 'astra63', zh_openai_model: 'gpt-6-astra' });
   assert.equal(s.getOpenAiModel(), 'gpt-6-astra');
 });
+check('a model that stops on 14 Jan 2027 moves even when picked by hand', () => {
+  const s = settings({ zh_openai_model: 'gpt-4o', zh_openai_model_choice: 'manual' });
+  assert.equal(s.getOpenAiModel(), 'gpt-6.3-astra');
+});
 check('storage failures still use the new defaults', () => {
-  const s = settings({}, true); assert.equal(s.getAiEngine(), 'openai'); assert.equal(s.getOpenAiModel(), 'gpt-6.1-sol');
+  const s = settings({}, true); assert.equal(s.getAiEngine(), 'openai'); assert.equal(s.getOpenAiModel(), 'gpt-6.3-astra');
 });
 
 const media = [{ mimeType: 'image/png', data: 'picture-bytes' }, { mimeType: 'application/pdf', data: 'pdf-bytes' }];
 await fresh.askOpenAI('Read the paper', media, { json: true, temperature: 0.2, maxOutputTokens: 2048, reasoningEffort: 'none' });
 check('browser vision keeps image/PDF input and compatible reasoning fields', () => {
   const b = fresh.requests.at(-1).body;
-  assert.equal(b.model, 'gpt-6.1-sol'); assert.equal(b.reasoning_effort, 'low');
+  assert.equal(b.model, 'gpt-6.3-astra'); assert.equal(b.reasoning_effort, 'low');
   assert.equal(b.max_completion_tokens, 6144); assert.equal(b.response_format.type, 'json_object');
   assert.equal(b.messages[0].content[1].image_url.url, 'data:image/png;base64,picture-bytes');
   assert.equal(b.messages[0].content[2].file.file_data, 'data:application/pdf;base64,pdf-bytes');
@@ -109,11 +113,11 @@ function router({ failOpenAI = false, failGemini = false, emptyGemini = false, s
   return new Function('flags', `
     const calls = [], payloads = [];
     const console = { warn() {} }, document = { getElementById: () => null }, window = {};
-    const AI_THINK_MIN = 'low', AI_ENGINE_STORE = { kimiKey: 'k', kimiModel: 'm' }, app = {}, db = {}, CONFIG_COL = 'zhConfig';
+    const AI_THINK_MIN = 'low', AI_THINK_ROOM = 4096, AI_MAX_OUTPUT = 65536, AI_ENGINE_STORE = { kimiKey: 'k', kimiModel: 'm' }, app = {}, db = {}, CONFIG_COL = 'zhConfig';
     const localStorage = { getItem: () => '', setItem() {}, removeItem() {} };
     function getAiEngine() { return 'openai'; }
     function getOpenAiKey() { return ''; }
-    function getOpenAiModel() { return 'gpt-6.1-sol'; }
+    function getOpenAiModel() { return 'gpt-6.3-astra'; }
     function openAiReasoningEffort(v) { return ['low', 'medium', 'high', 'xhigh', 'max'].includes(v) ? v : 'low'; }
     function getFunctions() { return {}; }
     function httpsCallable(_f, name) { return async payload => {
@@ -146,7 +150,7 @@ await primary._askGeminiRaw('Text task', {});
 await primary._askGeminiVisionRaw('Read photo', media, { json: true });
 check('text and vision dispatch to GPT 6.1 Sol on the server', () => {
   assert.deepEqual(primary.calls, ['askOpenAi', 'askOpenAi']);
-  assert.equal(primary.payloads[1].model, 'gpt-6.1-sol');
+  assert.equal(primary.payloads[1].model, 'gpt-6.3-astra');
   assert.deepEqual(primary.payloads[1].media, media);
 });
 const secondary = router({ failOpenAI: true });
@@ -192,7 +196,7 @@ check('thinking widgets reach Kimi after both primary providers fail', () => {
   assert.equal(widgetBackup.payloads[2].reasoningEffort, 'max');
 });
 check('the chooser and new widgets expose the defaults without demanding local keys', () => {
-  assert.match(html, /value="gpt-6\.1-sol" selected/);
+  assert.match(html, /value="gpt-6\.3-astra" selected/);
   assert.match(html, /value="openai" checked/);
   assert.match(src, /block\.engine = 'auto'/);
   const editor = section('function renderWidgetBlockEditor(', 'function _widgetQuestionContext(');
